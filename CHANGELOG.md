@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- A picked photo is decoded straight at the size of its preset. A 24-megapixel photo used to take about 100 MB of memory while it was being compressed; now it takes a few megabytes.
+- `PhotosPickerItem.loadImage(maxPixel:)` decodes at the size you pass.
+
 ## 0.6.0
 
 Renamed from **ImageKit** to **CloudKitImages**. Old GitHub links redirect; in code, replace `import ImageKit` with `import CloudKitImages`.

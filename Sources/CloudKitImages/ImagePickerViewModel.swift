@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import ImageIO
 
 // MARK: - ImagePickerViewModel
 @Observable
@@ -34,7 +35,8 @@ public final class ImagePickerViewModel {
 
     // MARK: - Pick
     public func pick(_ item: PhotosPickerItem) {
-        pick { try await item.loadImage() }
+        let maxPixel = preset.maxDimension
+        pick { try await item.loadImage(maxPixel: maxPixel) }
     }
 
     public func pick(_ load: @escaping () async throws -> PlatformImage) {
@@ -149,12 +151,20 @@ public final class ImagePickerViewModel {
 
 // MARK: - PhotosPickerItem decode
 extension PhotosPickerItem {
-    public func loadImage() async throws -> PlatformImage {
+    public func loadImage(maxPixel: CGFloat? = nil) async throws -> PlatformImage {
         guard let data = try await loadTransferable(type: Data.self),
-              let image = PlatformImage(data: data) else {
+              let image = await ImagePickerViewModel.downsample(data, maxPixel: maxPixel) else {
             throw ImagePickError.decodeFailed
         }
         return image
+    }
+}
+
+extension ImagePickerViewModel {
+    @concurrent
+    nonisolated static func downsample(_ data: Data, maxPixel: CGFloat?) async -> PlatformImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return ImageLoader.decode(source, size: .maxPixel(maxPixel))
     }
 }
 

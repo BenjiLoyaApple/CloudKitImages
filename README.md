@@ -82,7 +82,7 @@ https://github.com/BenjiLoyaApple/CloudKitImages
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.6.0")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.6.1")
 ]
 ```
 

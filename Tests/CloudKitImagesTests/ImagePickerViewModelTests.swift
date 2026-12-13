@@ -146,4 +146,20 @@ struct ImagePickerViewModelTests {
         #expect(!viewModel.hasChanges)
         #expect(url == original)
     }
+
+    @Test
+    func pickedPhotoIsDecodedAtThePresetSize() async throws {
+        // Given
+        let data = try ImageCompressor.data(
+            from: TestImages.make(width: 4000, height: 3000),
+            preset: ImageCompressionPreset(maxDimension: 4000, targetKB: 10_000)
+        )
+
+        // When
+        let image = await ImagePickerViewModel.downsample(data, maxPixel: 300)
+
+        // Then
+        let cgImage = try #require(image?.cgImage)
+        #expect(max(cgImage.width, cgImage.height) == 300)
+    }
 }

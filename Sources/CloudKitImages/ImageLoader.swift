@@ -64,7 +64,7 @@ public enum ImageLoader {
     }
 
     // MARK: - Sizes
-    enum Size: Equatable {
+    enum Size: Equatable, Sendable {
         case maxPixel(CGFloat?)
         case filling(CGSize)
     }
@@ -139,9 +139,12 @@ public enum ImageLoader {
     }
 
     nonisolated private static func decodeFile(at url: URL, size: Size) -> PlatformImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let pixels = pixelSize(of: source)
-        else { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return decode(source, size: size)
+    }
+
+    nonisolated static func decode(_ source: CGImageSource, size: Size) -> PlatformImage? {
+        guard let pixels = pixelSize(of: source) else { return nil }
         let longest = max(pixels.width, pixels.height)
         let maxPixel: CGFloat
         switch size {
