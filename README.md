@@ -48,6 +48,8 @@ CachedImage(url: car.imageAsset?.fileURL, maxPixel: 800) { image in
 
 ## Avatars
 
+![Avatars](Assets/avatars.png)
+
 ```swift
 AvatarView(url: profile.avatarURL, fullName: profile.fullName, size: 72)
 
