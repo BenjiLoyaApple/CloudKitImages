@@ -12,6 +12,7 @@ Photos for SwiftUI apps that store images in CloudKit: show them with a cache, s
 | `AvatarView` | show a round avatar, or the person's initials when there is no photo |
 | `ImagePickerViewModel` | let people pick, replace or remove a photo in an edit form, and get a compressed file to save |
 | `ImageCompressionPreset` | say how small a saved photo must be: longest side in pixels and size in KB |
+| `CloudKitAssetCache` | keep asset files on disk between launches, so CloudKit doesn't download them again |
 | `ImageLoader` | the engine behind `CachedImage` and `AvatarView`; you call it directly only to warm up or clear the cache |
 | `PlatformImage` | `UIImage` on iOS, `NSImage` on macOS |
 
@@ -19,8 +20,9 @@ Photos for SwiftUI apps that store images in CloudKit: show them with a cache, s
 
 A photo in CloudKit is a `CKAsset`. When you fetch a record, CloudKit downloads the asset to a file on the device and gives you its `fileURL`. ImageKit takes that file URL:
 
-1. **Reading.** `CachedImage` and `AvatarView` pass the URL to `ImageLoader`. It decodes the file on a background thread, shrinks it to the size you asked for (`maxPixel`), and keeps the result in a memory cache (up to 150 images, 80 MB). The next time the same photo appears, it shows at once without a placeholder.
-2. **Writing.** `ImagePickerViewModel` takes the photo the person picked, compresses it to your preset, and writes a JPEG file. You wrap that file in a `CKAsset` and save the record.
+1. **Keeping files.** `CloudKitAssetCache` copies each asset to a file that stays between launches, so CloudKit downloads a photo only once.
+2. **Reading.** `CachedImage` and `AvatarView` pass the URL to `ImageLoader`. It decodes the file on a background thread, shrinks it to the size you asked for (`maxPixel`), and keeps the result in a memory cache (up to 150 images, 80 MB). The next time the same photo appears, it shows at once without a placeholder.
+3. **Writing.** `ImagePickerViewModel` takes the photo the person picked, compresses it to your preset, and writes a JPEG file. You wrap that file in a `CKAsset` and save the record.
 
 ## Installation
 
@@ -34,15 +36,17 @@ https://github.com/BenjiLoyaApple/ImageKit
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.1.0")
+    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.2.0")
 ]
 ```
 
 Then `import ImageKit` in the files that use it.
 
-## 1. Show a photo
+## 1. Keep asset files between launches
 
-Keep the asset's file URL in your model when you read the record:
+`CKAsset.fileURL` points to a temporary file that CloudKit may delete, and it changes every time you fetch the record. So the same photo looks new to any cache, and the app downloads it again on every launch.
+
+`CloudKitAssetCache` copies the asset into the Caches folder under a stable name made from the record ID and its change tag. Use its URL in your model instead of `fileURL`:
 
 ```swift
 struct Car {
@@ -52,9 +56,30 @@ struct Car {
 
 let car = Car(
     name: record["name"] as? String ?? "",
-    imageURL: (record["image"] as? CKAsset)?.fileURL
+    imageURL: CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: "CarPhotos")
 )
 ```
+
+- The same photo keeps the same URL across launches, so `CachedImage` finds it in its cache and nothing is decoded twice.
+- When the record changes, its change tag changes too: the new photo gets a new file and the old one is deleted.
+- Each folder keeps at most 200 MB; the files used longest ago go first.
+- For videos or other files pass `fileExtension: "mp4"`. The default is `"jpg"`.
+
+**Skip downloading assets you already have.** Fetch lists without the asset field (`desiredKeys`), then ask for the asset only for records whose file isn't on disk yet:
+
+```swift
+let missing = records
+    .filter { CloudKitAssetCache.needsAsset(for: $0, subdirectory: "CarPhotos") }
+    .map(\.recordID)
+let results = try await database.records(for: missing, desiredKeys: ["image"])
+for case .success(let record) in results.values {
+    CloudKitAssetCache.store(record, assetKey: "image", subdirectory: "CarPhotos")
+}
+```
+
+`store` also remembers records that have no photo at all, so they aren't fetched again during this launch.
+
+## 2. Show a photo
 
 Show it with `CachedImage`. The first closure gets the loaded `Image`, the second is what shows until it's ready (or when there is no photo):
 
@@ -73,7 +98,7 @@ CachedImage(url: car.imageURL, maxPixel: 900) { image in
 
 `maxPixel` is the longest side of the decoded picture in pixels. Use about the view size × 3: a 300 pt wide card needs 900. Leave it out to decode the full size. Smaller values use much less memory in long lists.
 
-## 2. Show an avatar
+## 3. Show an avatar
 
 ```swift
 AvatarView(url: user.avatarURL, fullName: user.fullName, size: 44)
@@ -81,7 +106,7 @@ AvatarView(url: user.avatarURL, fullName: user.fullName, size: 44)
 
 With a photo it shows the photo in a circle; without one, up to two initials on a gray circle: "Benji Loya" → **BL**, "Maria" → **M**.
 
-## 3. Let people pick, change or remove a photo
+## 4. Let people pick, change or remove a photo
 
 Create one `ImagePickerViewModel` per photo in your form. Give it a compression preset and the current photo, if there is one:
 
@@ -140,7 +165,7 @@ AvatarView(
 
 `pick` loads and compresses the photo in the background: it shrinks it until the longest side fits `maxDimension` and lowers JPEG quality until the file fits `targetKB`.
 
-## 4. Save
+## 5. Save
 
 ```swift
 func save() async throws {
