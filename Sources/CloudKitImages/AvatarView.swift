@@ -1,6 +1,15 @@
 import SwiftUI
 import PhotosUI
 
+/// A round avatar: the person's photo, or their initials when there is none.
+///
+/// When it's editable, a button on the edge opens the photo picker,
+/// or a menu to choose another photo or remove it.
+/// Set the color behind the initials with `backgroundStyle(_:)`.
+///
+/// ```swift
+/// AvatarView(url: user.avatarURL, fullName: user.name, size: 80)
+/// ```
 public struct AvatarView: View {
 
     // MARK: - Configuration
@@ -21,6 +30,16 @@ public struct AvatarView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var showPicker = false
 
+    /// Creates an avatar.
+    ///
+    /// - Parameters:
+    ///   - url: The saved photo.
+    ///   - image: A photo to show instead of `url`, such as one picked but not saved yet.
+    ///   - fullName: The name to take initials from when there is no photo.
+    ///   - size: The diameter, in points.
+    ///   - isEditable: Whether to show the edit button.
+    ///   - onPick: Called with the photo chosen in the picker. Without it, there is no option to pick.
+    ///   - onRemove: Called when the person chooses to remove the photo. Without it, there is no option to remove.
     public init(
         url: URL? = nil,
         image: PlatformImage? = nil,

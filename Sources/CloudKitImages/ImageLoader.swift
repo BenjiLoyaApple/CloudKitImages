@@ -6,12 +6,21 @@ import AppKit
 import ImageIO
 
 // MARK: - ImageLoader
+/// Loads a photo from a web URL, at most the given longest side in pixels.
 public typealias RemoteImageLoader = @Sendable (URL, CGFloat?) async -> PlatformImage?
 
+/// Decodes photos and keeps them in memory. ``CachedImage`` and ``AvatarView`` use it.
+///
+/// A photo is decoded on a background thread and shrunk to the requested size.
+/// If several views ask for the same photo at once, it's decoded once.
 @MainActor
 public enum ImageLoader {
+    /// Loads photos at web URLs. Without it, web URLs give no image.
+    ///
+    /// Plug in the library you use for web images, for example Kingfisher.
     public static var remoteLoader: RemoteImageLoader?
 
+    /// How much memory decoded photos may take, in bytes. The default is 80 MB.
     public static var memoryLimit: Int {
         get { cache.totalCostLimit }
         set { cache.totalCostLimit = newValue }
@@ -26,21 +35,30 @@ public enum ImageLoader {
     private static var inFlight: [NSString: Task<PlatformImage?, Never>] = [:]
     private static var keysByURL: [URL: Set<NSString>] = [:]
 
+    /// Returns the photo at the URL, from memory or decoded.
+    ///
+    /// - Parameters:
+    ///   - url: A file or web URL.
+    ///   - maxPixel: The longest side to decode the photo at, in pixels. `nil` keeps its full size.
+    /// - Returns: The photo, or `nil` when it can't be loaded.
     public static func image(for url: URL?, maxPixel: CGFloat? = nil) async -> PlatformImage? {
         guard let url else { return nil }
         return await image(for: url, size: .maxPixel(maxPixel))
     }
 
+    /// Returns the photo if it's already in memory at this size.
     public static func cachedImage(for url: URL, maxPixel: CGFloat? = nil) -> PlatformImage? {
         cachedImage(for: url, size: .maxPixel(maxPixel))
     }
 
+    /// Starts loading photos before they appear, so they show at once.
     public static func prefetch(_ urls: [URL], maxPixel: CGFloat? = nil) {
         for url in urls where cachedImage(for: url, maxPixel: maxPixel) == nil {
             Task(priority: .utility) { _ = await image(for: url, maxPixel: maxPixel) }
         }
     }
 
+    /// Puts a photo you already have into memory for the URL, such as one just saved.
     public static func prime(_ image: PlatformImage, for url: URL?, maxPixel: CGFloat? = nil) {
         guard let url else { return }
         let key = key(url, .maxPixel(maxPixel))
@@ -48,6 +66,7 @@ public enum ImageLoader {
         store(image, for: url, key: key)
     }
 
+    /// Forgets every size of the photo at the URL, so it's decoded again next time.
     public static func invalidate(_ url: URL?) {
         guard let url, let keys = keysByURL.removeValue(forKey: url) else { return }
         for key in keys {
@@ -56,6 +75,7 @@ public enum ImageLoader {
         }
     }
 
+    /// Forgets every photo in memory and stops the loads in progress.
     public static func removeAll() {
         inFlight.values.forEach { $0.cancel() }
         inFlight.removeAll()

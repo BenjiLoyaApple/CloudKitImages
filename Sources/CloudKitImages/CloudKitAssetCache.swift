@@ -3,10 +3,29 @@ import Foundation
 import Synchronization
 
 // MARK: - CloudKitAssetCache
+/// Keeps CloudKit asset files on disk between launches.
+///
+/// `CKAsset.fileURL` is temporary: CloudKit may delete the file, and the URL changes on every fetch.
+/// This cache copies each asset to the Caches folder under a name made from the record ID
+/// and its change tag, so the same photo keeps the same URL. When the record changes,
+/// the new photo gets a new file and the old one is deleted. A folder over 200 MB loses
+/// the files used least recently.
 public nonisolated enum CloudKitAssetCache {
     private static let recordsWithoutAsset = Mutex<Set<String>>([])
     private static let maxDirectorySize = 200_000_000
 
+    /// Returns a file for the record's asset that stays between launches.
+    ///
+    /// Call it when you read the record. If the file is already on disk, it's returned without
+    /// looking at the asset, so the record can be fetched without it.
+    ///
+    /// - Parameters:
+    ///   - record: The record that holds the asset.
+    ///   - assetKey: The field the asset is stored in.
+    ///   - subdirectory: The folder in Caches to keep the files in, one per kind of photo.
+    ///   - fileExtension: The extension of the file name.
+    /// - Returns: The file, or `nil` when the record has no asset and no file is on disk.
+    ///   If the asset can't be copied, its temporary URL.
     public static func stableURL(
         for record: CKRecord,
         assetKey: CKRecord.FieldKey,
@@ -36,17 +55,29 @@ public nonisolated enum CloudKitAssetCache {
         return destination
     }
 
+    /// Tells whether the record's asset still has to be downloaded.
+    ///
+    /// Use it to fetch only the records whose photo isn't on disk yet,
+    /// and fetch the others without the asset field.
+    ///
+    /// - Returns: `false` when the file is on disk, or when ``store(_:assetKey:subdirectory:fileExtension:)``
+    ///   found during this launch that the record has no asset.
     public static func needsAsset(for record: CKRecord, subdirectory: String, fileExtension: String = "jpg") -> Bool {
         let fileName = fileName(for: record, fileExtension: fileExtension)
         guard !recordsWithoutAsset.withLock({ $0.contains("\(subdirectory)/\(fileName)") }) else { return false }
         return !FileManager.default.fileExists(atPath: directory(named: subdirectory).appendingPathComponent(fileName).path)
     }
 
+    /// Copies the record's asset to disk, or remembers that the record has none.
+    ///
+    /// Call it for records fetched with the asset field. After it,
+    /// ``needsAsset(for:subdirectory:fileExtension:)`` returns `false` for the record.
     public static func store(_ record: CKRecord, assetKey: CKRecord.FieldKey, subdirectory: String, fileExtension: String = "jpg") {
         guard stableURL(for: record, assetKey: assetKey, subdirectory: subdirectory, fileExtension: fileExtension) == nil else { return }
         _ = recordsWithoutAsset.withLock { $0.insert("\(subdirectory)/\(fileName(for: record, fileExtension: fileExtension))") }
     }
 
+    /// Deletes the folder and every file in it.
     public static func removeAll(in subdirectory: String) {
         try? FileManager.default.removeItem(at: directory(named: subdirectory))
         recordsWithoutAsset.withLock { $0 = $0.filter { !$0.hasPrefix("\(subdirectory)/") } }

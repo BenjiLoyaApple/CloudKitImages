@@ -7,10 +7,14 @@ import ImageIO
 import UniformTypeIdentifiers
 
 // MARK: - ImageFormat
+/// The file format of a compressed photo.
 public enum ImageFormat: Sendable {
+    /// JPEG: opens everywhere.
     case jpeg
+    /// HEIC: about half the size of JPEG at the same quality.
     case heic
 
+    /// The file extension: `jpg` or `heic`.
     public var fileExtension: String {
         switch self {
         case .jpeg: "jpg"
@@ -27,11 +31,25 @@ public enum ImageFormat: Sendable {
 }
 
 // MARK: - ImageCompressionPreset
+/// How small a saved photo must be.
+///
+/// ```swift
+/// let avatar = ImageCompressionPreset(maxDimension: 300, targetKB: 50)
+/// ```
 public struct ImageCompressionPreset: Sendable {
+    /// The longest side, in pixels. Smaller photos aren't enlarged.
     public let maxDimension: CGFloat
+    /// The largest file size, in kilobytes.
     public let targetKB: Int
+    /// The file format.
     public let format: ImageFormat
 
+    /// Creates a preset.
+    ///
+    /// - Parameters:
+    ///   - maxDimension: The longest side, in pixels.
+    ///   - targetKB: The largest file size, in kilobytes.
+    ///   - format: The file format.
     public init(maxDimension: CGFloat, targetKB: Int, format: ImageFormat = .jpeg) {
         self.maxDimension = maxDimension
         self.targetKB = targetKB
@@ -40,9 +58,12 @@ public struct ImageCompressionPreset: Sendable {
 }
 
 // MARK: - ImageCompressor
+/// Compresses a photo to fit a preset.
 public nonisolated enum ImageCompressor {
     // MARK: Failure
+    /// An error from ``ImageCompressor``.
     public enum Failure: LocalizedError {
+        /// The photo couldn't be encoded.
         case encodingFailed
 
         public var errorDescription: String? {
@@ -56,6 +77,12 @@ public nonisolated enum ImageCompressor {
     private static let minDimension: CGFloat = 200
 
     // MARK: data
+    /// Returns the photo as a file that fits the preset, at the best quality that fits.
+    ///
+    /// The photo is shrunk to the preset's longest side. If it still doesn't fit the size,
+    /// it's made smaller step by step, down to 200 pixels. Transparent areas become white.
+    ///
+    /// - Throws: ``Failure/encodingFailed`` when the photo can't be encoded.
     public static func data(from image: PlatformImage, preset: ImageCompressionPreset) throws -> Data {
         let targetBytes = preset.targetKB * 1024
         var dimension = preset.maxDimension

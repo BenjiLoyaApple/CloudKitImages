@@ -1,6 +1,19 @@
 import SwiftUI
 
 // MARK: - CachedImage
+/// A view that shows a photo from a file or web URL, with a placeholder while it loads.
+///
+/// The photo is decoded on a background thread at the size the view takes on screen,
+/// fades in, and stays in memory, so the next time it shows at once.
+///
+/// ```swift
+/// CachedImage(url: post.imageURL)
+///     .scaledToFill()
+///     .frame(height: 220)
+///     .clipped()
+/// ```
+///
+/// Web URLs load through ``ImageLoader/remoteLoader``.
 public struct CachedImage<Content: View, Placeholder: View>: View {
 
     private let url: URL?
@@ -14,6 +27,15 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
     @State private var loadedImage: PlatformImage?
     @State private var loadedRequest: Request?
 
+    /// Creates a view with your own content and placeholder.
+    ///
+    /// - Parameters:
+    ///   - url: The photo to show. `nil` shows the placeholder.
+    ///   - maxPixel: The longest side to decode the photo at, in pixels.
+    ///     `nil` decodes it at the size of the view on screen.
+    ///   - animation: How the photo appears the first time it loads. `nil` shows it without animation.
+    ///   - content: The view to show for the loaded image.
+    ///   - placeholder: The view to show while the photo loads, and when there is none.
     public init(
         url: URL?,
         maxPixel: CGFloat? = nil,
@@ -73,6 +95,13 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
 }
 
 extension CachedImage where Content == Image, Placeholder == Color {
+    /// Creates a view that shows a resizable image, with a light gray placeholder.
+    ///
+    /// - Parameters:
+    ///   - url: The photo to show. `nil` shows the placeholder.
+    ///   - maxPixel: The longest side to decode the photo at, in pixels.
+    ///     `nil` decodes it at the size of the view on screen.
+    ///   - animation: How the photo appears the first time it loads. `nil` shows it without animation.
     public init(url: URL?, maxPixel: CGFloat? = nil, animation: Animation? = .easeOut(duration: 0.2)) {
         self.init(url: url, maxPixel: maxPixel, animation: animation) { image in
             image.resizable()

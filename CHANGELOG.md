@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3
+
+- Documentation for the whole public API: Quick Help in Xcode and DocC.
+
 ## 0.6.2
 
 - `CloudKitAssetCache.stableURL`: when the same record arrives twice at once, both calls now get the stable file. Before, one of them got CloudKit's temporary URL and left a stray copy on disk.
