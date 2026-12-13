@@ -4,7 +4,9 @@
 
 Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photos at web addresses: show them with one line, cache them, keep scrolling smooth. CloudKitImages does the same for photos stored in CloudKit — plus avatars with initials, and picking and compressing photos before you save them. iOS 26 and macOS 26, no dependencies.
 
-<img src="Assets/photos.png" width="320" alt="Photos in a list"> <img src="Assets/avatars.png" width="520" alt="Avatars: photo, initials, custom style, edit and add buttons">
+<img src="Assets/photos.png" width="600" alt="Any photos: trips, food, homes, pets, products, and a placeholder">
+
+<img src="Assets/avatars.png" width="650" alt="Avatars: photo, initials, custom style, edit and add buttons">
 
 > Renamed from **ImageKit** in 0.6.0. Old links redirect here; in your code, replace `import ImageKit` with `import CloudKitImages`.
 
@@ -14,13 +16,13 @@ Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photo
 import CloudKitImages
 
 // 1. When you read the record, keep the photo as a file that stays between launches
-let car = Car(
-    name: record["name"] as? String ?? "",
-    imageURL: CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: "CarPhotos")
+let post = Post(
+    title: record["title"] as? String ?? "",
+    imageURL: CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: "PostPhotos")
 )
 
 // 2. Show it
-CachedImage(url: car.imageURL)
+CachedImage(url: post.imageURL)
     .scaledToFill()
     .frame(height: 220)
     .clipped()
@@ -91,10 +93,10 @@ Then `import CloudKitImages` in the files that use it.
 Use `CloudKitAssetCache.stableURL` instead of `CKAsset.fileURL` when you turn a record into your model:
 
 ```swift
-let imageURL = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: "CarPhotos")
+let imageURL = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: "PostPhotos")
 ```
 
-- `subdirectory` is a folder in Caches, one per kind of photo: `"CarPhotos"`, `"Avatars"`.
+- `subdirectory` is a folder in Caches, one per kind of photo: `"PostPhotos"`, `"Avatars"`.
 - It's safe to call while you map records, even on the main thread: the copy is an APFS clone, so it's instant and takes no extra space.
 - Each folder keeps up to 200 MB; the files used longest ago are deleted first. The folder is checked once, a couple of seconds after new files arrive — not after every file.
 - For other files, such as videos, pass `fileExtension: "mp4"`. The default is `"jpg"`.
@@ -103,11 +105,11 @@ let imageURL = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subd
 
 ```swift
 let missing = records
-    .filter { CloudKitAssetCache.needsAsset(for: $0, subdirectory: "CarPhotos") }
+    .filter { CloudKitAssetCache.needsAsset(for: $0, subdirectory: "PostPhotos") }
     .map(\.recordID)
 let results = try await database.records(for: missing, desiredKeys: ["image"])
 for case .success(let record) in results.values {
-    CloudKitAssetCache.store(record, assetKey: "image", subdirectory: "CarPhotos")
+    CloudKitAssetCache.store(record, assetKey: "image", subdirectory: "PostPhotos")
 }
 ```
 
@@ -118,7 +120,7 @@ for case .success(let record) in results.values {
 The short form gives you a resizable image and a light gray placeholder:
 
 ```swift
-CachedImage(url: car.imageURL)
+CachedImage(url: post.imageURL)
     .scaledToFill()
     .frame(height: 220)
     .clipShape(.rect(cornerRadius: 16))
@@ -127,12 +129,12 @@ CachedImage(url: car.imageURL)
 For your own look, pass two closures: the first gets the loaded `Image`, the second shows until it's ready, or when there is no photo:
 
 ```swift
-CachedImage(url: car.imageURL) { image in
+CachedImage(url: post.imageURL) { image in
     image
         .resizable()
         .scaledToFill()
 } placeholder: {
-    Image(systemName: "car.fill")
+    Image(systemName: "photo")
         .foregroundStyle(.tertiary)
 }
 ```
@@ -142,24 +144,24 @@ CachedImage(url: car.imageURL) { image in
 To decode at a fixed size instead — say, to match `prefetch` — pass `maxPixel`, the longest side in pixels:
 
 ```swift
-CachedImage(url: car.imageURL, maxPixel: 900)
+CachedImage(url: post.imageURL, maxPixel: 900)
 ```
 
 **Fade-in.** A photo read from disk fades in over 0.2 seconds. One that's already in memory appears at once, without a placeholder. Pass your own animation, or `nil` to turn it off — for example, in a dense grid:
 
 ```swift
-CachedImage(url: car.imageURL, animation: nil)
+CachedImage(url: post.imageURL, animation: nil)
 ```
 
 ## 3. Prefetch
 
-Prepare photos before they appear — for example, the next page of a list, or the cars on the first screen while the splash is showing:
+Prepare photos before they appear — for example, the next page of a list, or the posts on the first screen while the splash is showing:
 
 ```swift
-ImageLoader.prefetch(cars.compactMap(\.imageURL), maxPixel: 900)
+ImageLoader.prefetch(posts.compactMap(\.imageURL), maxPixel: 900)
 ```
 
-Give the view that will show them the same `maxPixel`, so it finds them in the memory cache: `CachedImage(url: car.imageURL, maxPixel: 900)`.
+Give the view that will show them the same `maxPixel`, so it finds them in the memory cache: `CachedImage(url: post.imageURL, maxPixel: 900)`.
 
 ## 4. Show an avatar
 
@@ -201,7 +203,7 @@ extension ImageCompressionPreset {
     static let cover = ImageCompressionPreset(maxDimension: 1200, targetKB: 100, format: .heic)
 }
 
-@State private var photo = ImagePickerViewModel(preset: .cover, originalURL: car.imageURL)
+@State private var photo = ImagePickerViewModel(preset: .cover, originalURL: post.imageURL)
 @State private var pickerItem: PhotosPickerItem?
 ```
 
@@ -273,7 +275,7 @@ func save() async throws {
     try await photo.save { fileURL in
         record["image"] = fileURL.map { CKAsset(fileURL: $0) }
         let saved = try await database.save(record)
-        return CloudKitAssetCache.stableURL(for: saved, assetKey: "image", subdirectory: "CarPhotos")
+        return CloudKitAssetCache.stableURL(for: saved, assetKey: "image", subdirectory: "PostPhotos")
     }
 }
 ```
