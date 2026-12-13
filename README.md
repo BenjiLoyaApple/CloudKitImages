@@ -76,7 +76,7 @@ https://github.com/BenjiLoyaApple/ImageKit
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.4.0")
+    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.5.0")
 ]
 ```
 
@@ -91,7 +91,8 @@ let imageURL = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subd
 ```
 
 - `subdirectory` is a folder in Caches, one per kind of photo: `"CarPhotos"`, `"Avatars"`.
-- Each folder keeps up to 200 MB; the files used longest ago are deleted first.
+- It's safe to call while you map records, even on the main thread: the copy is an APFS clone, so it's instant and takes no extra space.
+- Each folder keeps up to 200 MB; the files used longest ago are deleted first. The folder is checked once, a couple of seconds after new files arrive — not after every file.
 - For other files, such as videos, pass `fileExtension: "mp4"`. The default is `"jpg"`.
 
 **Skip downloading photos you already have.** Fetch lists without the asset field (`desiredKeys`), then fetch the asset only for records whose file isn't on disk yet:
@@ -132,7 +133,7 @@ CachedImage(url: car.imageURL) { image in
 }
 ```
 
-**Size.** `CachedImage` measures itself and decodes the photo at exactly the pixels it needs to cover the view — sharp, but never bigger than needed. A 4000×3000 photo in a 100 pt thumbnail takes about 0.4 MB of memory instead of 48 MB. If the view grows (for example, in an animation), the previous photo stays on screen until the sharper one is ready.
+**Size.** `CachedImage` measures itself and decodes the photo at exactly the pixels it needs to cover the view — sharp, but never bigger than needed. A 4000×3000 photo in a 100 pt thumbnail takes about 0.4 MB of memory instead of 48 MB. If the view grows (for example, in an animation), the previous photo stays on screen until the sharper one is ready. And when a cell scrolls back into view, any size of that photo already in memory shows right away, so there's no placeholder flash.
 
 To decode at a fixed size instead — say, to match `prefetch` — pass `maxPixel`, the longest side in pixels:
 
@@ -140,7 +141,11 @@ To decode at a fixed size instead — say, to match `prefetch` — pass `maxPixe
 CachedImage(url: car.imageURL, maxPixel: 900)
 ```
 
-**Fade-in.** A photo read from disk fades in over 0.2 seconds. One that's already in memory appears at once, without a placeholder.
+**Fade-in.** A photo read from disk fades in over 0.2 seconds. One that's already in memory appears at once, without a placeholder. Pass your own animation, or `nil` to turn it off — for example, in a dense grid:
+
+```swift
+CachedImage(url: car.imageURL, animation: nil)
+```
 
 ## 3. Prefetch
 
@@ -307,12 +312,7 @@ Without a remote loader, web URLs show the placeholder.
 
 ## Localization
 
-Texts are looked up in your app's `Localizable.xcstrings`. Add these keys to translate them:
-
-- `Choose Another Photo`
-- `Remove Photo`
-- `Failed to load the selected image.`
-- `Failed to encode image.`
+ImageKit's texts — the avatar menu and error messages — are translated into English, Russian and Arabic inside the package. They follow the language of your app, with nothing to set up.
 
 ## License
 

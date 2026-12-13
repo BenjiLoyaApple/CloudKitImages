@@ -28,7 +28,7 @@ public nonisolated enum CloudKitAssetCache {
             try FileManager.default.copyItem(at: source, to: partial)
             try FileManager.default.moveItem(at: partial, to: destination)
             evictStale(matching: record.recordID.recordName, keeping: fileName, in: dir)
-            trim(dir, keeping: fileName)
+            scheduleTrim(of: dir)
             return destination
         } catch {
             return source
@@ -79,7 +79,18 @@ public nonisolated enum CloudKitAssetCache {
         }
     }
 
-    private static func trim(_ dir: URL, keeping fileName: String) {
+    private static let scheduledTrims = Mutex<Set<URL>>([])
+
+    private static func scheduleTrim(of dir: URL) {
+        guard scheduledTrims.withLock({ $0.insert(dir).inserted }) else { return }
+        Task.detached(priority: .background) {
+            try? await Task.sleep(for: .seconds(2))
+            _ = scheduledTrims.withLock { $0.remove(dir) }
+            trim(dir)
+        }
+    }
+
+    private static func trim(_ dir: URL) {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)) ?? []
         let newestFirst = files
@@ -88,7 +99,7 @@ public nonisolated enum CloudKitAssetCache {
         var total = 0
         for (file, values) in newestFirst {
             total += values?.fileSize ?? 0
-            if total > maxDirectorySize, file.lastPathComponent != fileName {
+            if total > maxDirectorySize {
                 try? FileManager.default.removeItem(at: file)
             }
         }

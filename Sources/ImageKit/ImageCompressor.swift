@@ -48,7 +48,7 @@ public nonisolated enum ImageCompressor {
         public var errorDescription: String? {
             switch self {
             case .encodingFailed:
-                return String(localized: "Failed to encode image.")
+                return String(localized: "Failed to encode image.", bundle: .module)
             }
         }
     }

@@ -93,11 +93,11 @@ public struct AvatarView: View {
             .buttonStyle(.plain)
         } else {
             Menu {
-                Button(String(localized: "Choose Another Photo"), systemImage: "photo.on.rectangle") {
+                Button(String(localized: "Choose Another Photo", bundle: .module), systemImage: "photo.on.rectangle") {
                     showPicker = true
                 }
                 if let onRemove {
-                    Button(String(localized: "Remove Photo"), systemImage: "trash", role: .destructive) {
+                    Button(String(localized: "Remove Photo", bundle: .module), systemImage: "trash", role: .destructive) {
                         onRemove()
                     }
                 }

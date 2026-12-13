@@ -5,6 +5,7 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
 
     private let url: URL?
     private let maxPixel: CGFloat?
+    private let animation: Animation?
     @ViewBuilder private let content: (Image) -> Content
     @ViewBuilder private let placeholder: () -> Placeholder
 
@@ -16,11 +17,13 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
     public init(
         url: URL?,
         maxPixel: CGFloat? = nil,
+        animation: Animation? = .easeOut(duration: 0.2),
         @ViewBuilder content: @escaping (Image) -> Content,
         @ViewBuilder placeholder: @escaping () -> Placeholder
     ) {
         self.url = url
         self.maxPixel = maxPixel
+        self.animation = animation
         self.content = content
         self.placeholder = placeholder
     }
@@ -28,8 +31,11 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
     public var body: some View {
         let request = request
         let cached = request.flatMap { ImageLoader.cachedImage(for: $0.url, size: $0.size) }
+        let shown = cached
+            ?? (loadedImage != nil && loadedRequest?.url == url ? loadedImage : nil)
+            ?? url.flatMap { ImageLoader.anyCachedImage(for: $0) }
         ZStack {
-            if let image = cached ?? (loadedRequest?.url == request?.url ? loadedImage : nil) {
+            if let image = shown {
                 content(Image(platformImage: image))
                     .transition(.opacity)
             } else {
@@ -41,7 +47,7 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
             guard let request, cached == nil else { return }
             let loaded = await ImageLoader.image(for: request.url, size: request.size)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(shown == nil ? animation : nil) {
                 loadedRequest = request
                 loadedImage = loaded
             }
@@ -67,8 +73,8 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
 }
 
 extension CachedImage where Content == Image, Placeholder == Color {
-    public init(url: URL?, maxPixel: CGFloat? = nil) {
-        self.init(url: url, maxPixel: maxPixel) { image in
+    public init(url: URL?, maxPixel: CGFloat? = nil, animation: Animation? = .easeOut(duration: 0.2)) {
+        self.init(url: url, maxPixel: maxPixel, animation: animation) { image in
             image.resizable()
         } placeholder: {
             Color.secondary.opacity(0.12)

@@ -152,3 +152,20 @@ struct ImageLoaderPrefetchTests {
         #expect(ImageLoader.cachedImage(for: url) == nil)
     }
 }
+
+@MainActor
+struct ImageLoaderAnySizeTests {
+    @Test
+    func anySizeOfALoadedPhotoIsAvailable() async throws {
+        // Given
+        let url = try TestImages.file(width: 400, height: 300)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let loaded = try #require(await ImageLoader.image(for: url, maxPixel: 100))
+
+        // When
+        let any = ImageLoader.anyCachedImage(for: url)
+
+        // Then
+        #expect(any === loaded)
+    }
+}

@@ -48,7 +48,7 @@ public final class ImagePickerViewModel {
             } catch {
                 guard token == pickGeneration else { return }
                 self.error = (error as? LocalizedError)?.errorDescription
-                    ?? String(localized: "Failed to load the selected image.")
+                    ?? String(localized: "Failed to load the selected image.", bundle: .module)
             }
         }
     }
@@ -163,6 +163,6 @@ public enum ImagePickError: LocalizedError {
     case decodeFailed
 
     public var errorDescription: String? {
-        String(localized: "Failed to load the selected image.")
+        String(localized: "Failed to load the selected image.", bundle: .module)
     }
 }

@@ -93,6 +93,10 @@ public enum ImageLoader {
         cache.object(forKey: key(url, size))
     }
 
+    static func anyCachedImage(for url: URL) -> PlatformImage? {
+        keysByURL[url]?.lazy.compactMap { cache.object(forKey: $0) }.first
+    }
+
     private static func store(_ image: PlatformImage, for url: URL, key: NSString) {
         cache.setObject(image, forKey: key, cost: image.bitmapCost)
         keysByURL[url, default: []].insert(key)
