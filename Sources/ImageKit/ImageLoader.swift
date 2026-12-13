@@ -12,9 +12,13 @@ public typealias RemoteImageLoader = @Sendable (URL, CGFloat?) async -> Platform
 public enum ImageLoader {
     public static var remoteLoader: RemoteImageLoader?
 
+    public static var memoryLimit: Int {
+        get { cache.totalCostLimit }
+        set { cache.totalCostLimit = newValue }
+    }
+
     private static let cache: NSCache<NSString, PlatformImage> = {
         let c = NSCache<NSString, PlatformImage>()
-        c.countLimit = 150
         c.totalCostLimit = 80 * 1024 * 1024
         return c
     }()
@@ -51,6 +55,18 @@ public enum ImageLoader {
         let key = key(url, maxPixel)
         inFlight.removeValue(forKey: key)?.cancel()
         cache.setObject(image, forKey: key, cost: image.bitmapCost)
+    }
+
+    public static func prefetch(_ urls: [URL], maxPixel: CGFloat? = nil) {
+        for url in urls where cachedImage(for: url, maxPixel: maxPixel) == nil {
+            Task(priority: .utility) { _ = await image(for: url, maxPixel: maxPixel) }
+        }
+    }
+
+    public static func removeAll() {
+        inFlight.values.forEach { $0.cancel() }
+        inFlight.removeAll()
+        cache.removeAllObjects()
     }
 
     public static func invalidate(_ url: URL?, maxPixel: CGFloat? = nil) {

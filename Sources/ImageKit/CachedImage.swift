@@ -46,3 +46,13 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
         let maxPixel: CGFloat?
     }
 }
+
+extension CachedImage where Content == Image, Placeholder == Color {
+    public init(url: URL?, maxPixel: CGFloat? = nil) {
+        self.init(url: url, maxPixel: maxPixel) { image in
+            image.resizable()
+        } placeholder: {
+            Color.secondary.opacity(0.12)
+        }
+    }
+}

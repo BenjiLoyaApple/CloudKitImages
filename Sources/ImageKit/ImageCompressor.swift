@@ -75,24 +75,23 @@ public nonisolated enum ImageCompressor {
     // MARK: resize
     #if canImport(UIKit)
     private static func resize(_ image: PlatformImage, maxDimension: CGFloat) -> PlatformImage {
-        let pixelWidth = CGFloat(image.cgImage?.width ?? Int((image.size.width * image.scale).rounded()))
-        let pixelHeight = CGFloat(image.cgImage?.height ?? Int((image.size.height * image.scale).rounded()))
-        let longest = max(pixelWidth, pixelHeight)
-        guard longest > maxDimension else { return image }
-        let scale = maxDimension / longest
+        let pixelWidth = image.size.width * image.scale
+        let pixelHeight = image.size.height * image.scale
+        let scale = min(1, maxDimension / max(pixelWidth, pixelHeight))
         let newSize = CGSize(width: (pixelWidth * scale).rounded(), height: (pixelHeight * scale).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: newSize, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: newSize))
             image.draw(in: CGRect(origin: .zero, size: newSize))
         }
     }
     #else
     private static func resize(_ image: PlatformImage, maxDimension: CGFloat) -> PlatformImage {
         guard let cgImage = image.cgImage else { return image }
-        let longest = CGFloat(max(cgImage.width, cgImage.height))
-        guard longest > maxDimension else { return image }
-        let scale = maxDimension / longest
+        let scale = min(1, maxDimension / CGFloat(max(cgImage.width, cgImage.height)))
         let width = Int((CGFloat(cgImage.width) * scale).rounded())
         let height = Int((CGFloat(cgImage.height) * scale).rounded())
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
@@ -107,6 +106,8 @@ public nonisolated enum ImageCompressor {
               )
         else { return image }
         context.interpolationQuality = .high
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
         return context.makeImage().map(PlatformImage.init(cgImage:)) ?? image
     }

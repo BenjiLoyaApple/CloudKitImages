@@ -26,11 +26,11 @@ nonisolated extension NSImage {
         self.init(cgImage: cgImage, size: .zero)
     }
 
-    public var cgImage: CGImage? {
+    var cgImage: CGImage? {
         cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
-    public func jpegData(compressionQuality: CGFloat) -> Data? {
+    func jpegData(compressionQuality: CGFloat) -> Data? {
         guard let cgImage else { return nil }
         return NSBitmapImageRep(cgImage: cgImage)
             .representation(using: .jpeg, properties: [.compressionFactor: compressionQuality])

@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import ImageKit
+
+@MainActor
+@Suite(.serialized)
+struct ImageLoaderTests {
+    @Test
+    func fileIsDownsampledToMaxPixel() async throws {
+        // Given
+        let url = try TestImages.file(width: 2000, height: 1000)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        // When
+        let image = try #require(await ImageLoader.image(for: url, maxPixel: 200))
+
+        // Then
+        let cgImage = try #require(image.cgImage)
+        #expect(max(cgImage.width, cgImage.height) == 200)
+    }
+
+    @Test
+    func loadedImageIsServedFromMemory() async throws {
+        // Given
+        let url = try TestImages.file(width: 400, height: 400)
+        let first = try #require(await ImageLoader.image(for: url, maxPixel: 100))
+        try FileManager.default.removeItem(at: url)
+
+        // When
+        let second = await ImageLoader.image(for: url, maxPixel: 100)
+
+        // Then
+        #expect(second === first)
+        #expect(ImageLoader.cachedImage(for: url, maxPixel: 100) === first)
+    }
+
+    @Test
+    func invalidateDropsTheCachedImage() async throws {
+        // Given
+        let url = try TestImages.file(width: 400, height: 400)
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = await ImageLoader.image(for: url)
+
+        // When
+        ImageLoader.invalidate(url)
+
+        // Then
+        #expect(ImageLoader.cachedImage(for: url) == nil)
+    }
+
+    @Test
+    func primedImageIsReturnedWithoutLoading() async {
+        // Given
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
+        let image = TestImages.make(width: 10, height: 10)
+
+        // When
+        ImageLoader.prime(image, for: url)
+
+        // Then
+        #expect(await ImageLoader.image(for: url) === image)
+    }
+
+    @Test
+    func webURLUsesTheRemoteLoader() async throws {
+        // Given
+        let url = try #require(URL(string: "https://imagekit.test/\(UUID().uuidString).jpg"))
+        let image = TestImages.make(width: 10, height: 10)
+        ImageLoader.remoteLoader = { _, _ in image }
+        defer { ImageLoader.remoteLoader = nil }
+
+        // When
+        let loaded = await ImageLoader.image(for: url)
+
+        // Then
+        #expect(loaded === image)
+    }
+
+    @Test
+    func webURLWithoutRemoteLoaderGivesNothing() async throws {
+        // Given
+        let url = try #require(URL(string: "https://imagekit.test/\(UUID().uuidString).jpg"))
+
+        // When
+        let loaded = await ImageLoader.image(for: url)
+
+        // Then
+        #expect(loaded == nil)
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct ImageLoaderPrefetchTests {
+    @Test
+    func prefetchedImagesAreReadyInMemory() async throws {
+        // Given
+        let urls = try (0..<3).map { _ in try TestImages.file(width: 400, height: 300) }
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        // When
+        ImageLoader.prefetch(urls, maxPixel: 100)
+        try await Task.sleep(for: .milliseconds(300))
+
+        // Then
+        for url in urls {
+            #expect(ImageLoader.cachedImage(for: url, maxPixel: 100) != nil)
+        }
+    }
+
+    @Test
+    func removeAllEmptiesTheMemoryCache() async throws {
+        // Given
+        let url = try TestImages.file(width: 100, height: 100)
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = await ImageLoader.image(for: url)
+
+        // When
+        ImageLoader.removeAll()
+
+        // Then
+        #expect(ImageLoader.cachedImage(for: url) == nil)
+    }
+}

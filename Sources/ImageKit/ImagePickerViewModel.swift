@@ -34,15 +34,21 @@ public final class ImagePickerViewModel {
 
     // MARK: - Pick
     public func pick(_ item: PhotosPickerItem) {
+        pick { try await item.loadImage() }
+    }
+
+    public func pick(_ load: @escaping () async throws -> PlatformImage) {
         let token = beginPick()
         cancelPickTask()
         pickTask = Task(priority: .userInitiated) {
             do {
-                let image = try await item.loadImage()
+                let image = try await load()
                 await setPickedImage(image, token: token)
             } catch is CancellationError {
             } catch {
-                reportPickFailure(token: token)
+                guard token == pickGeneration else { return }
+                self.error = (error as? LocalizedError)?.errorDescription
+                    ?? String(localized: "Failed to load the selected image.")
             }
         }
     }
@@ -56,13 +62,13 @@ public final class ImagePickerViewModel {
         pickTask = nil
     }
 
-    public func beginPick() -> Int {
+    private func beginPick() -> Int {
         pickGeneration += 1
         error = nil
         return pickGeneration
     }
 
-    public func setPickedImage(_ image: PlatformImage, token: Int) async {
+    private func setPickedImage(_ image: PlatformImage, token: Int) async {
         guard !Task.isCancelled, token == pickGeneration else { return }
         let preset = self.preset
         do {
@@ -77,11 +83,6 @@ public final class ImagePickerViewModel {
             guard token == pickGeneration else { return }
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
-    }
-
-    public func reportPickFailure(token: Int) {
-        guard token == pickGeneration else { return }
-        error = String(localized: "Failed to load the selected image.")
     }
 
     // MARK: - Remove

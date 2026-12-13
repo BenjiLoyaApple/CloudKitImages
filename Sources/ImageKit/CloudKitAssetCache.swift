@@ -46,6 +46,11 @@ public nonisolated enum CloudKitAssetCache {
         _ = recordsWithoutAsset.withLock { $0.insert(fileName(for: record, fileExtension: fileExtension)) }
     }
 
+    public static func removeAll(in subdirectory: String) {
+        try? FileManager.default.removeItem(at: directory(named: subdirectory))
+        recordsWithoutAsset.withLock { $0.removeAll() }
+    }
+
     // MARK: - Naming (pure, testable)
     static func fileName(recordName: String, changeTag: String, fileExtension: String = "jpg") -> String {
         "\(hash(recordName))-\(sanitize(changeTag)).\(fileExtension)"

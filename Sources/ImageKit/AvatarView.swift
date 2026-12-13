@@ -15,6 +15,7 @@ public struct AvatarView: View {
     private let onRemove: (() -> Void)?
 
     // MARK: - Async state
+    @Environment(\.displayScale) private var displayScale
     @State private var asyncImage: PlatformImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showPicker = false
@@ -64,7 +65,7 @@ public struct AvatarView: View {
             pickerItem = nil
         }
         .task(id: sourceURL) {
-            let loaded = await ImageLoader.image(for: sourceURL)
+            let loaded = await ImageLoader.image(for: sourceURL, maxPixel: size * displayScale)
             guard !Task.isCancelled else { return }
             asyncImage = loaded
         }
@@ -81,35 +82,56 @@ public struct AvatarView: View {
         }
     }
 
+    @ViewBuilder
     private var editButton: some View {
-        Button {
-            if displayImage != nil {
-                onRemove?()
-            } else {
+        if displayImage == nil {
+            Button {
                 showPicker = true
+            } label: {
+                editIcon("plus.circle.fill")
             }
-        } label: {
-            Image(systemName: displayImage == nil ? "plus.circle.fill" : "xmark.circle.fill")
-                .font(.system(size: editIconSize))
-                .foregroundStyle(.black)
-                .background(Circle().fill(.white))
+            .buttonStyle(.plain)
+        } else {
+            Menu {
+                Button(String(localized: "Choose Another Photo"), systemImage: "photo.on.rectangle") {
+                    showPicker = true
+                }
+                if let onRemove {
+                    Button(String(localized: "Remove Photo"), systemImage: "trash", role: .destructive) {
+                        onRemove()
+                    }
+                }
+            } label: {
+                editIcon("pencil.circle.fill")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
         }
-        .buttonStyle(.plain)
+    }
+
+    private func editIcon(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .font(.system(size: editIconSize))
+            .foregroundStyle(.black)
+            .background(Circle().fill(.white))
     }
 }
 
 // MARK: - Initials
-private struct InitialsView: View {
+struct InitialsView: View {
     let name: String
     var size: CGFloat = 100
 
-    private var initials: String {
-        let parts = name
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(separator: " ")
-        let first = parts.first?.first.map { String($0).uppercased() } ?? ""
-        let second = parts.dropFirst().first?.first.map { String($0).uppercased() } ?? ""
-        return first + second
+    private var initials: String { Self.initials(from: name) }
+
+    nonisolated static func initials(from name: String) -> String {
+        name
+            .split(whereSeparator: \.isWhitespace)
+            .prefix(2)
+            .compactMap(\.first)
+            .map { String($0).uppercased() }
+            .joined()
     }
 
     var body: some View {
@@ -132,7 +154,6 @@ private struct InitialsView: View {
 
 #Preview("AvatarView – samples") {
     VStack(spacing: 34) {
-        AvatarView(url: URL(string: "https://picsum.photos/200"), fullName: "Benji Loya", size: 120)
         AvatarView(fullName: "Alex Johnson", size: 120, isEditable: true, onPick: { _ in }, onRemove: { })
         AvatarView(fullName: "", size: 120)
     }
