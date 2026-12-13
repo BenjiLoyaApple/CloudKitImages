@@ -4,7 +4,7 @@
 
 Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photos at web addresses: show them with one line, cache them, keep scrolling smooth. CloudKitImages does the same for photos stored in CloudKit — plus avatars with initials, and picking and compressing photos before you save them. iOS 26 and macOS 26, no dependencies.
 
-![Avatars](Assets/avatars.png)
+<img src="Assets/photos.png" width="320" alt="Photos in a list"> <img src="Assets/avatars.png" width="520" alt="Avatars: photo, initials, custom style, edit and add buttons">
 
 > Renamed from **ImageKit** in 0.6.0. Old links redirect here; in your code, replace `import ImageKit` with `import CloudKitImages`.
 
