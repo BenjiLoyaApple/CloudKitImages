@@ -1,5 +1,7 @@
 # CloudKitImages
 
+[![Tests](https://github.com/BenjiLoyaApple/CloudKitImages/actions/workflows/tests.yml/badge.svg)](https://github.com/BenjiLoyaApple/CloudKitImages/actions/workflows/tests.yml)
+
 Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photos at web addresses: show them with one line, cache them, keep scrolling smooth. CloudKitImages does the same for photos stored in CloudKit — plus avatars with initials, and picking and compressing photos before you save them. iOS 26 and macOS 26, no dependencies.
 
 ![Avatars](Assets/avatars.png)
@@ -315,6 +317,10 @@ Without a remote loader, web URLs show the placeholder.
 ## Localization
 
 CloudKitImages's texts — the avatar menu and error messages — are translated into English, Russian and Arabic inside the package. They follow the language of your app, with nothing to set up.
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md) and [Releases](https://github.com/BenjiLoyaApple/CloudKitImages/releases).
 
 ## License
 

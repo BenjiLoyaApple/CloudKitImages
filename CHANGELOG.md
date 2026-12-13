@@ -1,0 +1,46 @@
+# Changelog
+
+## 0.6.0
+
+Renamed from **ImageKit** to **CloudKitImages**. Old GitHub links redirect; in code, replace `import ImageKit` with `import CloudKitImages`.
+
+- `AvatarView` no longer flashes initials when its photo is already in memory.
+- Photos are decoded straight from the file, reading only what the requested size needs.
+- The memory cache forgets photos the system has already evicted.
+- `pickedImage` no longer decodes the photo on every access.
+- `CloudKitAssetCache.removeAll(in:)` clears only its own folder.
+- The avatar's edit button shows only the actions you handle: no **+** without `onPick`.
+
+## 0.5.0
+
+- `CachedImage` shows any size of a photo already in memory while it measures itself — no placeholder flash when a cell scrolls back.
+- `animation:` on `CachedImage` sets the fade-in; `nil` turns it off.
+- The asset folder is checked for its size limit once, a couple of seconds after new files arrive, not after every file.
+- Built-in English, Russian and Arabic translations for the avatar menu and error messages.
+
+## 0.4.0
+
+- `CachedImage` without `maxPixel` decodes the photo at the size it's shown at, covering the view when it fills.
+- Photos read from disk fade in.
+- `ImagePickerViewModel.save(_:)` saves in one call and cleans up the temporary file, even on failure.
+- `ImageCompressionPreset(format: .heic)` saves HEIC.
+- Avatar initials follow `.foregroundStyle` and `.backgroundStyle`.
+- `ImageLoader.invalidate(_:)` drops a photo in every size.
+
+## 0.3.0
+
+- `CachedImage(url:)` in one line, with a default placeholder.
+- `ImageLoader.prefetch(_:maxPixel:)`, `removeAll()` and `memoryLimit`; `CloudKitAssetCache.removeAll(in:)`.
+- Avatar edit menu: **Choose Another Photo** and **Remove Photo**.
+- `ImagePickerViewModel.pick { }` takes an image from any source.
+- `AvatarView` decodes its photo at its size on screen.
+- Transparent areas become white when compressed.
+- Tests.
+
+## 0.2.0
+
+- `CloudKitAssetCache`: keeps `CKAsset` files on disk between launches and tells which records still need their asset downloaded.
+
+## 0.1.0
+
+- `CachedImage`, `AvatarView`, `ImagePickerViewModel`, `ImageCompressor` and `ImageLoader` with a memory cache.
