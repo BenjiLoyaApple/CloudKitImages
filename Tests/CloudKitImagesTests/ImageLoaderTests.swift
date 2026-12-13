@@ -117,11 +117,7 @@ struct ImageLoaderTests {
         // Then
         #expect(loaded == nil)
     }
-}
 
-@MainActor
-@Suite(.serialized)
-struct ImageLoaderPrefetchTests {
     @Test
     func prefetchedImagesAreReadyInMemory() async throws {
         // Given
@@ -130,7 +126,10 @@ struct ImageLoaderPrefetchTests {
 
         // When
         ImageLoader.prefetch(urls, maxPixel: 100)
-        try await Task.sleep(for: .milliseconds(300))
+        let deadline = ContinuousClock.now + .seconds(5)
+        while urls.contains(where: { ImageLoader.cachedImage(for: $0, maxPixel: 100) == nil }), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
         // Then
         for url in urls {
@@ -151,10 +150,7 @@ struct ImageLoaderPrefetchTests {
         // Then
         #expect(ImageLoader.cachedImage(for: url) == nil)
     }
-}
 
-@MainActor
-struct ImageLoaderAnySizeTests {
     @Test
     func anySizeOfALoadedPhotoIsAvailable() async throws {
         // Given
