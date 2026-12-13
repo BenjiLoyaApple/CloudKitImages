@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import Synchronization
 import Testing
 @testable import CloudKitImages
 
@@ -31,6 +32,27 @@ struct CloudKitAssetCacheTests {
         #expect(first != source)
         #expect(second == first)
         #expect(try Data(contentsOf: first) == Data("photo".utf8))
+    }
+
+    @Test
+    func simultaneousCopiesShareOneStableFile() throws {
+        // Given
+        let record = try record(withAsset: true)
+        let source = try #require((record["image"] as? CKAsset)?.fileURL)
+        try Data(count: 2_000_000).write(to: source)
+        let subdirectory = subdirectory
+        let urls = Mutex<[URL?]>([])
+
+        // When
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in
+            let url = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subdirectory: subdirectory)
+            urls.withLock { $0.append(url) }
+        }
+
+        // Then
+        let directory = try #require(urls.withLock { $0.first ?? nil }).deletingLastPathComponent()
+        #expect(Set(urls.withLock { $0 }).count == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 1)
     }
 
     @Test

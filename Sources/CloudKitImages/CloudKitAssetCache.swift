@@ -23,16 +23,17 @@ public nonisolated enum CloudKitAssetCache {
         }
         guard let asset = record[assetKey] as? CKAsset, let source = asset.fileURL else { return nil }
 
+        let partial = dir.appendingPathComponent(UUID().uuidString)
         do {
-            let partial = dir.appendingPathComponent(UUID().uuidString)
             try FileManager.default.copyItem(at: source, to: partial)
             try FileManager.default.moveItem(at: partial, to: destination)
-            evictStale(matching: record.recordID.recordName, keeping: fileName, in: dir)
-            scheduleTrim(of: dir)
-            return destination
         } catch {
-            return source
+            try? FileManager.default.removeItem(at: partial)
+            return FileManager.default.fileExists(atPath: destination.path) ? destination : source
         }
+        evictStale(matching: record.recordID.recordName, keeping: fileName, in: dir)
+        scheduleTrim(of: dir)
+        return destination
     }
 
     public static func needsAsset(for record: CKRecord, subdirectory: String, fileExtension: String = "jpg") -> Bool {

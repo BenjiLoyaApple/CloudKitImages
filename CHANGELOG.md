@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+
+- `CloudKitAssetCache.stableURL`: when the same record arrives twice at once, both calls now get the stable file. Before, one of them got CloudKit's temporary URL and left a stray copy on disk.
+
 ## 0.6.1
 
 - A picked photo is decoded straight at the size of its preset. A 24-megapixel photo used to take about 100 MB of memory while it was being compressed; now it takes a few megabytes.
