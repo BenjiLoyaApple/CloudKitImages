@@ -1,7 +1,7 @@
 import Foundation
 import ImageIO
 import Testing
-@testable import ImageKit
+@testable import CloudKitImages
 
 struct ImageCompressorTests {
     @Test

@@ -1,10 +1,10 @@
 import CloudKit
 import Foundation
 import Testing
-@testable import ImageKit
+@testable import CloudKitImages
 
 struct CloudKitAssetCacheTests {
-    private let subdirectory = "ImageKitTests-\(UUID().uuidString)"
+    private let subdirectory = "CloudKitImagesTests-\(UUID().uuidString)"
 
     private func record(withAsset: Bool) throws -> CKRecord {
         let record = CKRecord(recordType: "Car", recordID: CKRecord.ID(recordName: UUID().uuidString))
@@ -83,6 +83,20 @@ struct CloudKitAssetCacheTests {
         // Then
         #expect(!FileManager.default.fileExists(atPath: file.path))
         #expect(CloudKitAssetCache.needsAsset(for: record, subdirectory: subdirectory))
+    }
+
+    @Test
+    func removeAllKeepsOtherFolders() throws {
+        // Given
+        let other = "CloudKitImagesTests-\(UUID().uuidString)"
+        let record = try record(withAsset: false)
+        CloudKitAssetCache.store(record, assetKey: "image", subdirectory: other)
+
+        // When
+        CloudKitAssetCache.removeAll(in: subdirectory)
+
+        // Then
+        #expect(!CloudKitAssetCache.needsAsset(for: record, subdirectory: other))
     }
 
     @Test

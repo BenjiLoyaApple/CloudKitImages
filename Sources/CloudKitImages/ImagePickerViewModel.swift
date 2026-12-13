@@ -28,7 +28,7 @@ public final class ImagePickerViewModel {
     }
 
     // MARK: - State
-    public var pickedImage: PlatformImage? { pickedImageData.flatMap(PlatformImage.init(data:)) }
+    public var pickedImage: PlatformImage? { pickedImageData == nil ? nil : displayImage }
     public var hasPickedImage: Bool { pickedImageData != nil }
     public var hasChanges: Bool { isRemoved || pickedImageData != nil }
 

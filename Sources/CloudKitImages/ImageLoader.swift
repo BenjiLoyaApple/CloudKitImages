@@ -90,11 +90,25 @@ public enum ImageLoader {
     }
 
     static func cachedImage(for url: URL, size: Size) -> PlatformImage? {
-        cache.object(forKey: key(url, size))
+        let key = key(url, size)
+        guard let image = cache.object(forKey: key) else {
+            forget(key, of: url)
+            return nil
+        }
+        return image
     }
 
     static func anyCachedImage(for url: URL) -> PlatformImage? {
-        keysByURL[url]?.lazy.compactMap { cache.object(forKey: $0) }.first
+        for key in keysByURL[url] ?? [] {
+            if let image = cache.object(forKey: key) { return image }
+            forget(key, of: url)
+        }
+        return nil
+    }
+
+    private static func forget(_ key: NSString, of url: URL) {
+        guard keysByURL[url]?.remove(key) != nil, keysByURL[url]?.isEmpty == true else { return }
+        keysByURL[url] = nil
     }
 
     private static func store(_ image: PlatformImage, for url: URL, key: NSString) {
@@ -121,44 +135,40 @@ public enum ImageLoader {
             case .filling(let target): return await remote?(url, max(target.width, target.height))
             }
         }
-        guard let data = try? Data(contentsOf: url), !Task.isCancelled else { return nil }
-        return decode(data, size: size)
+        return decodeFile(at: url, size: size)
     }
 
-    nonisolated static func decode(_ data: Data, size: Size) -> PlatformImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else {
-            return PlatformImage(data: data)
-        }
-        let maxPixel: CGFloat?
+    nonisolated private static func decodeFile(at url: URL, size: Size) -> PlatformImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let pixels = pixelSize(of: source)
+        else { return nil }
+        let longest = max(pixels.width, pixels.height)
+        let maxPixel: CGFloat
         switch size {
-        case .maxPixel(let value): maxPixel = value
-        case .filling(let target): maxPixel = fillingMaxPixel(of: source, target: target)
+        case .maxPixel(let value):
+            maxPixel = min(value ?? longest, longest)
+        case .filling(let target):
+            maxPixel = min(longest * max(target.width / pixels.width, target.height / pixels.height), longest).rounded(.up)
         }
-        guard let maxPixel else { return PlatformImage(data: data) }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixel
         ]
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
-            return PlatformImage(data: data)
-        }
-        return PlatformImage(cgImage: cgImage)
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(PlatformImage.init(cgImage:))
     }
 
-    nonisolated private static func fillingMaxPixel(of source: CGImageSource, target: CGSize) -> CGFloat? {
+    nonisolated private static func pixelSize(of source: CGImageSource) -> CGSize? {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              var width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
-              var height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
               width > 0, height > 0
-        else { return max(target.width, target.height) }
+        else { return nil }
         if let orientation = properties[kCGImagePropertyOrientation] as? UInt32, orientation >= 5 {
-            swap(&width, &height)
+            return CGSize(width: height, height: width)
         }
-        let scale = max(target.width / width, target.height / height)
-        guard scale < 1 else { return nil }
-        return (max(width, height) * scale).rounded(.up)
+        return CGSize(width: width, height: height)
     }
 }
 

@@ -16,7 +16,8 @@ public struct AvatarView: View {
 
     // MARK: - Async state
     @Environment(\.displayScale) private var displayScale
-    @State private var asyncImage: PlatformImage?
+    @State private var loadedImage: PlatformImage?
+    @State private var loadedURL: URL?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showPicker = false
 
@@ -39,7 +40,16 @@ public struct AvatarView: View {
     }
 
     // MARK: - Computed
-    private var displayImage: PlatformImage? { image ?? asyncImage }
+    private var maxPixel: CGFloat { size * displayScale }
+
+    private var displayImage: PlatformImage? {
+        image
+            ?? sourceURL.flatMap { ImageLoader.cachedImage(for: $0, maxPixel: maxPixel) }
+            ?? (loadedURL == sourceURL ? loadedImage : nil)
+    }
+
+    private var canPick: Bool { isEditable && onPick != nil }
+    private var canRemove: Bool { isEditable && onRemove != nil }
 
     // MARK: - Layout constants
     private var editIconSize: CGFloat { max(16, size * 0.25) }
@@ -52,7 +62,7 @@ public struct AvatarView: View {
                 .frame(width: size, height: size)
                 .clipShape(Circle())
 
-            if isEditable {
+            if canPick || (canRemove && displayImage != nil) {
                 editButton
                     .offset(x: editCenterOffset, y: editCenterOffset)
             }
@@ -65,9 +75,11 @@ public struct AvatarView: View {
             pickerItem = nil
         }
         .task(id: sourceURL) {
-            let loaded = await ImageLoader.image(for: sourceURL, maxPixel: size * displayScale)
+            guard let sourceURL, ImageLoader.cachedImage(for: sourceURL, maxPixel: maxPixel) == nil else { return }
+            let loaded = await ImageLoader.image(for: sourceURL, maxPixel: maxPixel)
             guard !Task.isCancelled else { return }
-            asyncImage = loaded
+            loadedURL = sourceURL
+            loadedImage = loaded
         }
     }
 
@@ -93,10 +105,12 @@ public struct AvatarView: View {
             .buttonStyle(.plain)
         } else {
             Menu {
-                Button(String(localized: "Choose Another Photo", bundle: .module), systemImage: "photo.on.rectangle") {
-                    showPicker = true
+                if canPick {
+                    Button(String(localized: "Choose Another Photo", bundle: .module), systemImage: "photo.on.rectangle") {
+                        showPicker = true
+                    }
                 }
-                if let onRemove {
+                if canRemove, let onRemove {
                     Button(String(localized: "Remove Photo", bundle: .module), systemImage: "trash", role: .destructive) {
                         onRemove()
                     }

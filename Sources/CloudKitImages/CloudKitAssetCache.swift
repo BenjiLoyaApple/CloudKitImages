@@ -37,18 +37,18 @@ public nonisolated enum CloudKitAssetCache {
 
     public static func needsAsset(for record: CKRecord, subdirectory: String, fileExtension: String = "jpg") -> Bool {
         let fileName = fileName(for: record, fileExtension: fileExtension)
-        guard !recordsWithoutAsset.withLock({ $0.contains(fileName) }) else { return false }
+        guard !recordsWithoutAsset.withLock({ $0.contains("\(subdirectory)/\(fileName)") }) else { return false }
         return !FileManager.default.fileExists(atPath: directory(named: subdirectory).appendingPathComponent(fileName).path)
     }
 
     public static func store(_ record: CKRecord, assetKey: CKRecord.FieldKey, subdirectory: String, fileExtension: String = "jpg") {
         guard stableURL(for: record, assetKey: assetKey, subdirectory: subdirectory, fileExtension: fileExtension) == nil else { return }
-        _ = recordsWithoutAsset.withLock { $0.insert(fileName(for: record, fileExtension: fileExtension)) }
+        _ = recordsWithoutAsset.withLock { $0.insert("\(subdirectory)/\(fileName(for: record, fileExtension: fileExtension))") }
     }
 
     public static func removeAll(in subdirectory: String) {
         try? FileManager.default.removeItem(at: directory(named: subdirectory))
-        recordsWithoutAsset.withLock { $0.removeAll() }
+        recordsWithoutAsset.withLock { $0 = $0.filter { !$0.hasPrefix("\(subdirectory)/") } }
     }
 
     // MARK: - Naming (pure, testable)

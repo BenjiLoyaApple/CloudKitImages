@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ImageKit
+@testable import CloudKitImages
 
 @MainActor
 struct ImagePickerViewModelTests {

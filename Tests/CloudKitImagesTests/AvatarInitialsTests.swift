@@ -1,5 +1,5 @@
 import Testing
-@testable import ImageKit
+@testable import CloudKitImages
 
 struct AvatarInitialsTests {
     @Test(arguments: [

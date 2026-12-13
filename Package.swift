@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "ImageKit",
+    name: "CloudKitImages",
     defaultLocalization: "en",
     platforms: [.iOS(.v26), .macOS(.v26)],
-    products: [.library(name: "ImageKit", targets: ["ImageKit"])],
+    products: [.library(name: "CloudKitImages", targets: ["CloudKitImages"])],
     targets: [
-        .target(name: "ImageKit", resources: [.process("Resources")]),
-        .testTarget(name: "ImageKitTests", dependencies: ["ImageKit"])
+        .target(name: "CloudKitImages", resources: [.process("Resources")]),
+        .testTarget(name: "CloudKitImagesTests", dependencies: ["CloudKitImages"])
     ]
 )

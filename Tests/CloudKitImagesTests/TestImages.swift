@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-@testable import ImageKit
+@testable import CloudKitImages
 
 enum TestImages {
     static func make(width: Int, height: Int, opaque: Bool = true) -> PlatformImage {

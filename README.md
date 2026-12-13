@@ -1,13 +1,15 @@
-# ImageKit
+# CloudKitImages
 
-Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photos at web addresses: show them with one line, cache them, keep scrolling smooth. ImageKit does the same for photos stored in CloudKit — plus avatars with initials, and picking and compressing photos before you save them. iOS 26 and macOS 26, no dependencies.
+Photos for SwiftUI apps on CloudKit. Libraries like Kingfisher do this for photos at web addresses: show them with one line, cache them, keep scrolling smooth. CloudKitImages does the same for photos stored in CloudKit — plus avatars with initials, and picking and compressing photos before you save them. iOS 26 and macOS 26, no dependencies.
 
 ![Avatars](Assets/avatars.png)
+
+> Renamed from **ImageKit** in 0.6.0. Old links redirect here; in your code, replace `import ImageKit` with `import CloudKitImages`.
 
 ## Quick start
 
 ```swift
-import ImageKit
+import CloudKitImages
 
 // 1. When you read the record, keep the photo as a file that stays between launches
 let car = Car(
@@ -34,7 +36,7 @@ CloudKit stores a photo as a `CKAsset`. Showing it well takes more work than it 
 - **`AsyncImage` doesn't help**: it works with web URLs only, and has no memory cache.
 - **Photos people pick are huge.** A camera photo is 3–10 MB; saved as is, it costs CloudKit storage, and everyone downloads all of it.
 
-| Problem | What ImageKit does |
+| Problem | What CloudKitImages does |
 | --- | --- |
 | Temporary asset files | `CloudKitAssetCache` copies each asset to a file with a stable name that stays between launches |
 | Repeated downloads | `CloudKitAssetCache.needsAsset` tells which records already have their photo on disk, so you fetch only the rest |
@@ -57,7 +59,7 @@ CloudKit stores a photo as a `CKAsset`. Showing it well takes more work than it 
 
 ## How it works
 
-ImageKit keeps photos in two layers:
+CloudKitImages keeps photos in two layers:
 
 1. **Disk** — `CloudKitAssetCache`. When you read a record, it copies the asset into the Caches folder under a name made from the record ID and its change tag. The same photo keeps the same URL across launches; when the record changes, the new photo gets a new file and the old one is deleted.
 2. **Memory** — `ImageLoader`. `CachedImage` and `AvatarView` ask it for a URL and the size they show it at. It decodes the file on a background thread, shrinks it to that size, and keeps the result in memory. If several views ask for the same photo at once, it's decoded once.
@@ -66,21 +68,21 @@ When people add a photo, `ImagePickerViewModel` compresses it to a JPEG or HEIC 
 
 ## Installation
 
-**Xcode:** File → Add Package Dependencies… → paste the URL below → add the `ImageKit` library to your app targets.
+**Xcode:** File → Add Package Dependencies… → paste the URL below → add the `CloudKitImages` library to your app targets.
 
 ```
-https://github.com/BenjiLoyaApple/ImageKit
+https://github.com/BenjiLoyaApple/CloudKitImages
 ```
 
 **Package.swift:**
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.5.0")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.6.0")
 ]
 ```
 
-Then `import ImageKit` in the files that use it.
+Then `import CloudKitImages` in the files that use it.
 
 ## 1. Keep asset files between launches
 
@@ -299,7 +301,7 @@ The system also empties the memory cache when the device runs low on memory, and
 
 ## Photos at web addresses
 
-ImageKit is built for CloudKit, where every photo is a local file. If some photos in your app come from web addresses, plug in a downloader once at launch — `URLSession`, or a web image library such as Kingfisher. `CachedImage` and `AvatarView` then show both kinds:
+CloudKitImages is built for CloudKit, where every photo is a local file. If some photos in your app come from web addresses, plug in a downloader once at launch — `URLSession`, or a web image library such as Kingfisher. `CachedImage` and `AvatarView` then show both kinds:
 
 ```swift
 ImageLoader.remoteLoader = { url, maxPixel in
@@ -312,7 +314,7 @@ Without a remote loader, web URLs show the placeholder.
 
 ## Localization
 
-ImageKit's texts — the avatar menu and error messages — are translated into English, Russian and Arabic inside the package. They follow the language of your app, with nothing to set up.
+CloudKitImages's texts — the avatar menu and error messages — are translated into English, Russian and Arabic inside the package. They follow the language of your app, with nothing to set up.
 
 ## License
 
