@@ -35,17 +35,47 @@ struct ImageLoaderTests {
     }
 
     @Test
-    func invalidateDropsTheCachedImage() async throws {
+    func invalidateDropsEverySize() async throws {
         // Given
         let url = try TestImages.file(width: 400, height: 400)
         defer { try? FileManager.default.removeItem(at: url) }
         _ = await ImageLoader.image(for: url)
+        _ = await ImageLoader.image(for: url, maxPixel: 100)
 
         // When
         ImageLoader.invalidate(url)
 
         // Then
         #expect(ImageLoader.cachedImage(for: url) == nil)
+        #expect(ImageLoader.cachedImage(for: url, maxPixel: 100) == nil)
+    }
+
+    @Test
+    func fillingSizeKeepsTheShortSideSharp() async throws {
+        // Given
+        let url = try TestImages.file(width: 1000, height: 2000)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        // When
+        let image = try #require(await ImageLoader.image(for: url, size: .filling(CGSize(width: 600, height: 400))))
+
+        // Then
+        let cgImage = try #require(image.cgImage)
+        #expect(cgImage.width >= 600)
+        #expect(cgImage.width < 1000)
+    }
+
+    @Test
+    func smallImageIsNotEnlargedToFill() async throws {
+        // Given
+        let url = try TestImages.file(width: 200, height: 100)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        // When
+        let image = try #require(await ImageLoader.image(for: url, size: .filling(CGSize(width: 900, height: 900))))
+
+        // Then
+        #expect(image.cgImage?.width == 200)
     }
 
     @Test

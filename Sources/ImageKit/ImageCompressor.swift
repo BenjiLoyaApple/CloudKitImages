@@ -3,15 +3,39 @@ import UIKit
 #else
 import AppKit
 #endif
+import ImageIO
+import UniformTypeIdentifiers
+
+// MARK: - ImageFormat
+public enum ImageFormat: Sendable {
+    case jpeg
+    case heic
+
+    public var fileExtension: String {
+        switch self {
+        case .jpeg: "jpg"
+        case .heic: "heic"
+        }
+    }
+
+    var type: UTType {
+        switch self {
+        case .jpeg: .jpeg
+        case .heic: .heic
+        }
+    }
+}
 
 // MARK: - ImageCompressionPreset
 public struct ImageCompressionPreset: Sendable {
     public let maxDimension: CGFloat
     public let targetKB: Int
+    public let format: ImageFormat
 
-    public init(maxDimension: CGFloat, targetKB: Int) {
+    public init(maxDimension: CGFloat, targetKB: Int, format: ImageFormat = .jpeg) {
         self.maxDimension = maxDimension
         self.targetKB = targetKB
+        self.format = format
     }
 }
 
@@ -31,20 +55,20 @@ public nonisolated enum ImageCompressor {
 
     private static let minDimension: CGFloat = 200
 
-    // MARK: jpegData
-    public static func jpegData(from image: PlatformImage, preset: ImageCompressionPreset) throws -> Data {
+    // MARK: data
+    public static func data(from image: PlatformImage, preset: ImageCompressionPreset) throws -> Data {
         let targetBytes = preset.targetKB * 1024
         var dimension = preset.maxDimension
 
         while true {
             let resized = resize(image, maxDimension: dimension)
-            if let data = bestJPEG(for: resized, targetBytes: targetBytes) {
+            if let data = bestData(for: resized, format: preset.format, targetBytes: targetBytes) {
                 return data
             }
             let next = (dimension * 0.8).rounded()
             if next < minDimension {
                 let smallest = resize(image, maxDimension: minDimension)
-                guard let fallback = bestJPEG(for: smallest, targetBytes: targetBytes) else {
+                guard let fallback = bestData(for: smallest, format: preset.format, targetBytes: targetBytes) else {
                     throw Failure.encodingFailed
                 }
                 return fallback
@@ -53,15 +77,16 @@ public nonisolated enum ImageCompressor {
         }
     }
 
-    // MARK: bestJPEG
-    private static func bestJPEG(for image: PlatformImage, targetBytes: Int) -> Data? {
+    // MARK: bestData
+    private static func bestData(for image: PlatformImage, format: ImageFormat, targetBytes: Int) -> Data? {
+        guard let cgImage = image.cgImage else { return nil }
         var lo: CGFloat = 0.0
         var hi: CGFloat = 1.0
         var best: Data?
 
         for _ in 0 ..< 8 {
             let mid = (lo + hi) / 2
-            guard let data = image.jpegData(compressionQuality: mid) else { continue }
+            guard let data = encode(cgImage, as: format, quality: mid) else { continue }
             if data.count <= targetBytes {
                 lo = mid
                 best = data
@@ -70,6 +95,16 @@ public nonisolated enum ImageCompressor {
             }
         }
         return best
+    }
+
+    private static func encode(_ image: CGImage, as format: ImageFormat, quality: CGFloat) -> Data? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, format.type.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
     }
 
     // MARK: resize

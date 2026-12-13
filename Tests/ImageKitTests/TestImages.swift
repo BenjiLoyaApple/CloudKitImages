@@ -28,7 +28,8 @@ enum TestImages {
 
     static func file(width: Int, height: Int) throws -> URL {
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
-        try make(width: width, height: height).jpegData(compressionQuality: 0.9)!.write(to: url)
+        let preset = ImageCompressionPreset(maxDimension: CGFloat(max(width, height)), targetKB: 10_000)
+        try ImageCompressor.data(from: make(width: width, height: height), preset: preset).write(to: url)
         return url
     }
 

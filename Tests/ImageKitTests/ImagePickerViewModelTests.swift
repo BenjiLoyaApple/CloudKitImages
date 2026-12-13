@@ -58,6 +58,67 @@ struct ImagePickerViewModelTests {
     }
 
     @Test
+    func saveUploadsTheFileAndCleansUp() async throws {
+        // Given
+        let viewModel = ImagePickerViewModel(preset: preset)
+        let saved = URL.temporaryDirectory.appending(path: "saved.jpg")
+        viewModel.pick { TestImages.make(width: 600, height: 400) }
+        var uploaded: URL?
+
+        // When
+        try await viewModel.save { file in
+            uploaded = file
+            return saved
+        }
+
+        // Then
+        let file = try #require(uploaded)
+        #expect(file.pathExtension == "jpg")
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(viewModel.originalURL == saved)
+        #expect(!viewModel.hasChanges)
+        #expect(ImageLoader.cachedImage(for: saved) != nil)
+    }
+
+    @Test
+    func failedUploadStillCleansUp() async throws {
+        // Given
+        let viewModel = ImagePickerViewModel(preset: preset)
+        viewModel.pick { TestImages.make(width: 600, height: 400) }
+        var uploaded: URL?
+
+        // When
+        await #expect(throws: CancellationError.self) {
+            try await viewModel.save { file in
+                uploaded = file
+                throw CancellationError()
+            }
+        }
+
+        // Then
+        let file = try #require(uploaded)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(viewModel.hasChanges)
+    }
+
+    @Test
+    func heicPresetSavesAHEICFile() async throws {
+        // Given
+        let viewModel = ImagePickerViewModel(preset: ImageCompressionPreset(maxDimension: 300, targetKB: 50, format: .heic))
+        viewModel.pick { TestImages.make(width: 600, height: 400) }
+        var uploaded: URL?
+
+        // When
+        try await viewModel.save { file in
+            uploaded = file
+            return nil
+        }
+
+        // Then
+        #expect(uploaded?.pathExtension == "heic")
+    }
+
+    @Test
     func removedPhotoSavesAsNothing() throws {
         // Given
         let original = URL.temporaryDirectory.appending(path: "original.jpg")

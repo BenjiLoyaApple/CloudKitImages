@@ -16,13 +16,13 @@ let car = Car(
 )
 
 // 2. Show it
-CachedImage(url: car.imageURL, maxPixel: 900)
+CachedImage(url: car.imageURL)
     .scaledToFill()
     .frame(height: 220)
     .clipped()
 ```
 
-That's all. The photo is read from disk in the background, shrunk to the size you need, and kept in memory — next time it shows at once, without a placeholder. After a relaunch it comes from disk, and CloudKit doesn't download it again.
+That's all. The photo is read from disk in the background, shrunk to the size of the view on screen, fades in, and stays in memory — next time it shows at once, without a placeholder. After a relaunch it comes from disk, and CloudKit doesn't download it again.
 
 ## Why you need it
 
@@ -38,10 +38,10 @@ CloudKit stores a photo as a `CKAsset`. Showing it well takes more work than it 
 | --- | --- |
 | Temporary asset files | `CloudKitAssetCache` copies each asset to a file with a stable name that stays between launches |
 | Repeated downloads | `CloudKitAssetCache.needsAsset` tells which records already have their photo on disk, so you fetch only the rest |
-| Heavy decoding | `ImageLoader` decodes in the background and shrinks to `maxPixel` |
+| Heavy decoding | `ImageLoader` decodes in the background and shrinks the photo to the size of the view |
 | Slow scrolling | a memory cache shows a photo it has seen at once; `prefetch` prepares photos before they appear |
 | Avatars | `AvatarView` shows the photo in a circle or the person's initials, with an optional edit menu |
-| Huge uploads | `ImagePickerViewModel` compresses a picked photo to the size and quality you set |
+| Huge uploads | `ImagePickerViewModel` compresses a picked photo to JPEG or HEIC at the size you set, and saves it in one call |
 
 ## What's inside
 
@@ -51,7 +51,7 @@ CloudKit stores a photo as a `CKAsset`. Showing it well takes more work than it 
 | `CachedImage` | show a photo, with a placeholder while it loads |
 | `AvatarView` | show a round avatar, or initials when there is no photo; let people pick or remove it |
 | `ImagePickerViewModel` | let people pick, replace or remove a photo in an edit form, and get a compressed file to save |
-| `ImageCompressionPreset` | say how small a saved photo must be: longest side in pixels and size in KB |
+| `ImageCompressionPreset` | say how small a saved photo must be: longest side in pixels, size in KB, JPEG or HEIC |
 | `ImageLoader` | the engine behind the views: prefetch, cache control, loading outside a view |
 | `PlatformImage` | `UIImage` on iOS, `NSImage` on macOS |
 
@@ -60,9 +60,9 @@ CloudKit stores a photo as a `CKAsset`. Showing it well takes more work than it 
 ImageKit keeps photos in two layers:
 
 1. **Disk** — `CloudKitAssetCache`. When you read a record, it copies the asset into the Caches folder under a name made from the record ID and its change tag. The same photo keeps the same URL across launches; when the record changes, the new photo gets a new file and the old one is deleted.
-2. **Memory** — `ImageLoader`. `CachedImage` and `AvatarView` ask it for a URL. It decodes the file on a background thread, shrinks it to `maxPixel`, and keeps the result in memory. If several views ask for the same photo at once, it's decoded once.
+2. **Memory** — `ImageLoader`. `CachedImage` and `AvatarView` ask it for a URL and the size they show it at. It decodes the file on a background thread, shrinks it to that size, and keeps the result in memory. If several views ask for the same photo at once, it's decoded once.
 
-When people add a photo, `ImagePickerViewModel` compresses it to a JPEG file. You save that file as a `CKAsset`, and the photo goes straight into the memory cache — lists show it at once.
+When people add a photo, `ImagePickerViewModel` compresses it to a JPEG or HEIC file. You save that file as a `CKAsset`, and the photo goes straight into the memory cache — lists show it at once.
 
 ## Installation
 
@@ -76,7 +76,7 @@ https://github.com/BenjiLoyaApple/ImageKit
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.3.0")
+    .package(url: "https://github.com/BenjiLoyaApple/ImageKit", from: "0.4.0")
 ]
 ```
 
@@ -113,7 +113,7 @@ for case .success(let record) in results.values {
 The short form gives you a resizable image and a light gray placeholder:
 
 ```swift
-CachedImage(url: car.imageURL, maxPixel: 900)
+CachedImage(url: car.imageURL)
     .scaledToFill()
     .frame(height: 220)
     .clipShape(.rect(cornerRadius: 16))
@@ -122,7 +122,7 @@ CachedImage(url: car.imageURL, maxPixel: 900)
 For your own look, pass two closures: the first gets the loaded `Image`, the second shows until it's ready, or when there is no photo:
 
 ```swift
-CachedImage(url: car.imageURL, maxPixel: 900) { image in
+CachedImage(url: car.imageURL) { image in
     image
         .resizable()
         .scaledToFill()
@@ -132,7 +132,15 @@ CachedImage(url: car.imageURL, maxPixel: 900) { image in
 }
 ```
 
-`maxPixel` is the longest side of the decoded picture in pixels. Use about the view size × 3: a 300 pt wide card needs 900. Leave it out to decode the full size. In long lists it saves a lot of memory.
+**Size.** `CachedImage` measures itself and decodes the photo at exactly the pixels it needs to cover the view — sharp, but never bigger than needed. A 4000×3000 photo in a 100 pt thumbnail takes about 0.4 MB of memory instead of 48 MB. If the view grows (for example, in an animation), the previous photo stays on screen until the sharper one is ready.
+
+To decode at a fixed size instead — say, to match `prefetch` — pass `maxPixel`, the longest side in pixels:
+
+```swift
+CachedImage(url: car.imageURL, maxPixel: 900)
+```
+
+**Fade-in.** A photo read from disk fades in over 0.2 seconds. One that's already in memory appears at once, without a placeholder.
 
 ## 3. Prefetch
 
@@ -142,7 +150,7 @@ Prepare photos before they appear — for example, the next page of a list, or t
 ImageLoader.prefetch(cars.compactMap(\.imageURL), maxPixel: 900)
 ```
 
-Use the same `maxPixel` as the view that will show them, so the view finds them in the cache.
+Give the view that will show them the same `maxPixel`, so it finds them in the memory cache: `CachedImage(url: car.imageURL, maxPixel: 900)`.
 
 ## 4. Show an avatar
 
@@ -152,6 +160,14 @@ AvatarView(url: user.avatarURL, fullName: user.fullName, size: 44)
 
 - With a photo, it shows the photo in a circle, decoded at exactly the size on screen.
 - Without one, it shows up to two initials on a gray circle: "Benji Loya" → **BL**, "Maria" → **M**.
+
+Style the initials with the standard modifiers:
+
+```swift
+AvatarView(fullName: user.fullName, size: 44)
+    .foregroundStyle(.white)
+    .backgroundStyle(.indigo.gradient)
+```
 
 **Editable avatar.** With `isEditable: true` it gets a button: **+** opens the photo picker; when there is a photo, a menu offers **Choose Another Photo** and **Remove Photo**:
 
@@ -173,7 +189,7 @@ Create one `ImagePickerViewModel` per photo in your form. Give it a compression 
 ```swift
 extension ImageCompressionPreset {
     static let avatar = ImageCompressionPreset(maxDimension: 300, targetKB: 50)
-    static let cover = ImageCompressionPreset(maxDimension: 1200, targetKB: 100)
+    static let cover = ImageCompressionPreset(maxDimension: 1200, targetKB: 100, format: .heic)
 }
 
 @State private var photo = ImagePickerViewModel(preset: .cover, originalURL: car.imageURL)
@@ -222,8 +238,9 @@ photo.pick {
 
 What `pick` does:
 
-- Loads and compresses in the background: shrinks the photo until its longest side fits `maxDimension`, then lowers JPEG quality until the file fits `targetKB`. Small photos are never enlarged.
-- Fills transparent areas with white, since JPEG has no transparency — a PNG logo keeps a white background, not a black one.
+- Loads and compresses in the background: shrinks the photo until its longest side fits `maxDimension`, then lowers quality until the file fits `targetKB`. Small photos are never enlarged.
+- Saves JPEG by default. `format: .heic` gives the same quality in about half the size; every Apple device reads it, but some web browsers and other platforms don't — keep JPEG if the photo also goes to a website or Android.
+- Fills transparent areas with white — a PNG logo keeps a white background, not a black one.
 - If the person picks again before the first photo is ready, only the newer one is kept.
 - On failure, `error` gets a message ready to show.
 
@@ -240,34 +257,34 @@ What `pick` does:
 
 ## 6. Save
 
+One call does it all:
+
 ```swift
 func save() async throws {
-    await photo.finishPicking()                    // wait if compression is still running
-
-    let fileURL = try photo.resolveFinalURL()      // new JPEG file, the original URL, or nil if removed
-    record["image"] = fileURL.map { CKAsset(fileURL: $0) }
-    let saved = try await database.save(record)
-
-    if photo.hasPickedImage, let fileURL {
-        try? FileManager.default.removeItem(at: fileURL)    // the new JPEG was a temporary file
+    try await photo.save { fileURL in
+        record["image"] = fileURL.map { CKAsset(fileURL: $0) }
+        let saved = try await database.save(record)
+        return CloudKitAssetCache.stableURL(for: saved, assetKey: "image", subdirectory: "CarPhotos")
     }
-    let savedURL = CloudKitAssetCache.stableURL(for: saved, assetKey: "image", subdirectory: "CarPhotos")
-    photo.markSaved(finalURL: savedURL)
 }
 ```
 
-| Before `save` | What happens |
-| --- | --- |
-| new photo picked | `resolveFinalURL()` writes it to a temporary JPEG; `markSaved` puts it in the memory cache under the saved URL, so lists show it at once |
-| photo removed | `resolveFinalURL()` returns `nil`; `remove()` has already dropped the old photo from the cache |
-| nothing changed | `resolveFinalURL()` returns the original URL; `hasChanges` is `false`, so you can skip saving |
+`save` gives your closure the file to store and expects the saved photo's URL back. Around it, it:
+
+- waits if the photo is still being compressed;
+- passes a new temporary file if a photo was picked, `nil` if it was removed, or the original URL if nothing changed;
+- deletes the temporary file afterwards, even if your closure throws;
+- puts the new photo into the memory cache under the returned URL, so lists show it at once without reading it again;
+- resets the form: `originalURL` becomes the saved URL, and `hasChanges` becomes `false`.
+
+If your save works differently, the steps are public too: `finishPicking()`, `resolveFinalURL()` and `markSaved(finalURL:)`.
 
 ## Cache control
 
 ```swift
 ImageLoader.memoryLimit = 150_000_000                          // memory cache size in bytes, 80 MB by default
 ImageLoader.prime(image, for: url)                              // put an image you already have into the cache
-ImageLoader.invalidate(url)                                     // drop one photo, for example after deleting the record
+ImageLoader.invalidate(url)                                     // drop one photo in every size, for example after deleting the record
 ImageLoader.removeAll()                                         // empty the memory cache
 CloudKitAssetCache.removeAll(in: "Avatars")                     // delete a folder of files, for example on sign-out
 let image = await ImageLoader.image(for: url, maxPixel: 300)    // load outside a view

@@ -73,7 +73,7 @@ public final class ImagePickerViewModel {
         let preset = self.preset
         do {
             let data = try await Task.detached(priority: .userInitiated) {
-                try ImageCompressor.jpegData(from: image, preset: preset)
+                try ImageCompressor.data(from: image, preset: preset)
             }.value
             guard token == pickGeneration else { return }
             pickedImageData = data
@@ -101,10 +101,25 @@ public final class ImagePickerViewModel {
     public func remove() { setRemoved(true) }
 
     // MARK: - Save
+    public func save(_ upload: (URL?) async throws -> URL?) async throws {
+        await finishPicking()
+        let file = try resolveFinalURL()
+        let isTemporary = pickedImageData != nil
+        defer {
+            if isTemporary, let file {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        let saved = try await upload(file)
+        markSaved(finalURL: saved)
+    }
+
     public func resolveFinalURL() throws -> URL? {
         if isRemoved { return nil }
         if let data = pickedImageData {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            let url = URL.temporaryDirectory
+                .appending(path: UUID().uuidString)
+                .appendingPathExtension(preset.format.fileExtension)
             try data.write(to: url)
             return url
         }

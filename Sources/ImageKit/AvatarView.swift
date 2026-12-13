@@ -123,6 +123,8 @@ struct InitialsView: View {
     let name: String
     var size: CGFloat = 100
 
+    @Environment(\.backgroundStyle) private var backgroundStyle
+
     private var initials: String { Self.initials(from: name) }
 
     nonisolated static func initials(from name: String) -> String {
@@ -137,12 +139,11 @@ struct InitialsView: View {
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.gray.opacity(0.15))
+                .fill(backgroundStyle ?? AnyShapeStyle(Color.gray.opacity(0.15)))
          
             if !initials.isEmpty {
                 Text(initials)
                     .font(.system(size: size * 0.42, weight: .semibold, design: .default))
-                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }

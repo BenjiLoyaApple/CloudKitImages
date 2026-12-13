@@ -8,8 +8,10 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
     @ViewBuilder private let content: (Image) -> Content
     @ViewBuilder private let placeholder: () -> Placeholder
 
+    @Environment(\.displayScale) private var displayScale
+    @State private var viewSize: CGSize = .zero
     @State private var loadedImage: PlatformImage?
-    @State private var loadedKey: ReloadKey?
+    @State private var loadedRequest: Request?
 
     public init(
         url: URL?,
@@ -24,26 +26,43 @@ public struct CachedImage<Content: View, Placeholder: View>: View {
     }
 
     public var body: some View {
-        let key = ReloadKey(url: url, maxPixel: maxPixel)
-        let cached = url.flatMap { ImageLoader.cachedImage(for: $0, maxPixel: maxPixel) }
-        Group {
-            if let image = cached ?? (loadedKey == key ? loadedImage : nil) {
+        let request = request
+        let cached = request.flatMap { ImageLoader.cachedImage(for: $0.url, size: $0.size) }
+        ZStack {
+            if let image = cached ?? (loadedRequest?.url == request?.url ? loadedImage : nil) {
                 content(Image(platformImage: image))
+                    .transition(.opacity)
             } else {
                 placeholder()
             }
         }
-        .task(id: key) {
-            let loaded = await ImageLoader.image(for: url, maxPixel: maxPixel)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
+        .task(id: request) {
+            guard let request, cached == nil else { return }
+            let loaded = await ImageLoader.image(for: request.url, size: request.size)
             guard !Task.isCancelled else { return }
-            loadedKey = key
-            loadedImage = loaded
+            withAnimation(.easeOut(duration: 0.2)) {
+                loadedRequest = request
+                loadedImage = loaded
+            }
         }
     }
 
-    private struct ReloadKey: Equatable {
-        let url: URL?
-        let maxPixel: CGFloat?
+    private var request: Request? {
+        guard let url else { return nil }
+        if let maxPixel { return Request(url: url, size: .maxPixel(maxPixel)) }
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let bucket: CGFloat = 100
+        let pixels = CGSize(
+            width: (viewSize.width * displayScale / bucket).rounded(.up) * bucket,
+            height: (viewSize.height * displayScale / bucket).rounded(.up) * bucket
+        )
+        return Request(url: url, size: .filling(pixels))
+    }
+
+    private struct Request: Equatable {
+        let url: URL
+        let size: ImageLoader.Size
     }
 }
 
