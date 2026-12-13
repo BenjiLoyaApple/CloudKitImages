@@ -1,0 +1,152 @@
+import SwiftUI
+import PhotosUI
+
+// MARK: - ImagePickerViewModel
+@Observable
+@MainActor
+public final class ImagePickerViewModel {
+
+    public var displayImage: PlatformImage?
+    public var error: String?
+
+    public private(set) var originalURL: URL?
+    public private(set) var isRemoved = false
+    private var pickedImageData: Data?
+    public private(set) var pickGeneration = 0
+    @ObservationIgnored private var pickTask: Task<Void, Never>?
+
+    private let preset: ImageCompressionPreset
+
+    public init(
+        preset: ImageCompressionPreset,
+        originalURL: URL? = nil,
+        displayImage: PlatformImage? = nil
+    ) {
+        self.preset = preset
+        self.originalURL = originalURL
+        self.displayImage = displayImage
+    }
+
+    // MARK: - State
+    public var pickedImage: PlatformImage? { pickedImageData.flatMap(PlatformImage.init(data:)) }
+    public var hasPickedImage: Bool { pickedImageData != nil }
+    public var hasChanges: Bool { isRemoved || pickedImageData != nil }
+
+    // MARK: - Pick
+    public func pick(_ item: PhotosPickerItem) {
+        let token = beginPick()
+        cancelPickTask()
+        pickTask = Task(priority: .userInitiated) {
+            do {
+                let image = try await item.loadImage()
+                await setPickedImage(image, token: token)
+            } catch is CancellationError {
+            } catch {
+                reportPickFailure(token: token)
+            }
+        }
+    }
+
+    public func finishPicking() async {
+        await pickTask?.value
+    }
+
+    private func cancelPickTask() {
+        pickTask?.cancel()
+        pickTask = nil
+    }
+
+    public func beginPick() -> Int {
+        pickGeneration += 1
+        error = nil
+        return pickGeneration
+    }
+
+    public func setPickedImage(_ image: PlatformImage, token: Int) async {
+        guard !Task.isCancelled, token == pickGeneration else { return }
+        let preset = self.preset
+        do {
+            let data = try await Task.detached(priority: .userInitiated) {
+                try ImageCompressor.jpegData(from: image, preset: preset)
+            }.value
+            guard token == pickGeneration else { return }
+            pickedImageData = data
+            displayImage = PlatformImage(data: data) ?? image
+            isRemoved = false
+        } catch {
+            guard token == pickGeneration else { return }
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    public func reportPickFailure(token: Int) {
+        guard token == pickGeneration else { return }
+        error = String(localized: "Failed to load the selected image.")
+    }
+
+    // MARK: - Remove
+    public func setRemoved(_ removed: Bool) {
+        pickGeneration += 1
+        cancelPickTask()
+        isRemoved = removed
+        error = nil
+        if removed {
+            ImageLoader.invalidate(originalURL)
+            displayImage = nil
+            pickedImageData = nil
+        }
+    }
+
+    public func remove() { setRemoved(true) }
+
+    // MARK: - Save
+    public func resolveFinalURL() throws -> URL? {
+        if isRemoved { return nil }
+        if let data = pickedImageData {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try data.write(to: url)
+            return url
+        }
+        return originalURL
+    }
+
+    public func markSaved(finalURL: URL?) {
+        pickGeneration += 1
+        cancelPickTask()
+        if let image = displayImage, let url = finalURL {
+            ImageLoader.prime(image, for: url)
+        }
+        originalURL = finalURL
+        isRemoved = false
+        pickedImageData = nil
+    }
+
+    public func clearPickedSelection() {
+        pickGeneration += 1
+        cancelPickTask()
+        pickedImageData = nil
+        displayImage = nil
+        isRemoved = false
+        error = nil
+    }
+}
+
+// MARK: - PhotosPickerItem decode
+extension PhotosPickerItem {
+    public func loadImage() async throws -> PlatformImage {
+        guard let data = try await loadTransferable(type: Data.self),
+              let image = PlatformImage(data: data) else {
+            throw ImagePickError.decodeFailed
+        }
+        return image
+    }
+}
+
+// MARK: - ImagePickError
+public enum ImagePickError: LocalizedError {
+    case decodeFailed
+
+    public var errorDescription: String? {
+        String(localized: "Failed to load the selected image.")
+    }
+}
