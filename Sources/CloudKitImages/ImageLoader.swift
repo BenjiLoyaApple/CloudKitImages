@@ -20,7 +20,9 @@ public enum ImageLoader {
     /// Plug in the library you use for web images, for example Kingfisher.
     public static var remoteLoader: RemoteImageLoader?
 
-    /// How much memory decoded photos may take, in bytes. The default is 80 MB.
+    /// How much memory decoded photos may take, in bytes.
+    ///
+    /// The default is an eighth of the device's memory, at most 512 MB. The system also frees the cache when memory runs low.
     public static var memoryLimit: Int {
         get { cache.totalCostLimit }
         set { cache.totalCostLimit = newValue }
@@ -28,7 +30,7 @@ public enum ImageLoader {
 
     private static let cache: NSCache<NSString, PlatformImage> = {
         let c = NSCache<NSString, PlatformImage>()
-        c.totalCostLimit = 80 * 1024 * 1024
+        c.totalCostLimit = Int(min(ProcessInfo.processInfo.physicalMemory / 8, 512 * 1024 * 1024))
         return c
     }()
 

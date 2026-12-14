@@ -82,7 +82,7 @@ https://github.com/BenjiLoyaApple/CloudKitImages
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.1")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.2")
 ]
 ```
 
@@ -98,7 +98,7 @@ let imageURL = CloudKitAssetCache.stableURL(for: record, assetKey: "image", subd
 
 - `subdirectory` is a folder in Caches, one per kind of photo: `"PostPhotos"`, `"Avatars"`.
 - It's safe to call while you map records, even on the main thread: the copy is an APFS clone, so it's instant and takes no extra space.
-- Each folder keeps up to 200 MB; the files used longest ago are deleted first. The folder is checked once, a couple of seconds after new files arrive — not after every file.
+- Each folder keeps up to 200 MB. When it grows past that, the files used longest ago are deleted until it's down to 140 MB, so the cleanup doesn't run again after every new photo. The folder is checked once, a couple of seconds after new files arrive — not after every file.
 - For other files, such as videos, pass `fileExtension: "mp4"`. The default is `"jpg"`.
 
 **Skip downloading photos you already have.** Fetch lists without the asset field (`desiredKeys`), then fetch the asset only for records whose file isn't on disk yet:
@@ -297,7 +297,7 @@ try await photo.save { imageURL in
 ## Cache control
 
 ```swift
-ImageLoader.memoryLimit = 150_000_000                          // memory cache size in bytes, 80 MB by default
+ImageLoader.memoryLimit = 150_000_000                          // memory cache size in bytes; by default an eighth of the device's memory, at most 512 MB
 ImageLoader.prime(image, for: url)                              // put an image you already have into the cache
 ImageLoader.invalidate(url)                                     // drop one photo in every size, for example after deleting the record
 ImageLoader.removeAll()                                         // empty the memory cache

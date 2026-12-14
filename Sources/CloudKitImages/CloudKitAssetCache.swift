@@ -128,10 +128,12 @@ public nonisolated enum CloudKitAssetCache {
         let newestFirst = files
             .map { file in (file, try? file.resourceValues(forKeys: Set(keys))) }
             .sorted { ($0.1?.contentModificationDate ?? .distantPast) > ($1.1?.contentModificationDate ?? .distantPast) }
-        var total = 0
+        let total = newestFirst.reduce(0) { $0 + ($1.1?.fileSize ?? 0) }
+        guard total > maxDirectorySize else { return }
+        var kept = 0
         for (file, values) in newestFirst {
-            total += values?.fileSize ?? 0
-            if total > maxDirectorySize {
+            kept += values?.fileSize ?? 0
+            if kept > maxDirectorySize * 7 / 10 {
                 try? FileManager.default.removeItem(at: file)
             }
         }

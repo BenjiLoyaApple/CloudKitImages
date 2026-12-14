@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- The memory cache is sized by the device: an eighth of its memory, at most 512 MB, instead of a fixed 80 MB. Lists scroll back without decoding photos again.
+- A photo folder over 200 MB is trimmed down to 140 MB, so the cleanup doesn't run again after every new photo.
+
 ## 0.7.1
 
 - `AvatarView(photo:fullName:size:)` makes an editable avatar from the form's `ImagePickerViewModel` in one line.
