@@ -14,12 +14,16 @@ struct ImagePickerViewModelTests {
         // When
         viewModel.pick { TestImages.make(width: 1200, height: 800) }
         await viewModel.finishPicking()
-        let file = try #require(try viewModel.resolveFinalURL())
-        defer { try? FileManager.default.removeItem(at: file) }
+        let hadChanges = viewModel.hasChanges
+        var uploaded: Data?
+        try await viewModel.save { file in
+            uploaded = try file.map { try Data(contentsOf: $0) }
+            return nil
+        }
 
         // Then
-        let data = try Data(contentsOf: file)
-        #expect(viewModel.hasChanges)
+        let data = try #require(uploaded)
+        #expect(hadChanges)
         #expect(viewModel.displayImage != nil)
         #expect(data.count <= 50 * 1024)
         #expect(max(TestImages.size(of: data).width, TestImages.size(of: data).height) <= 300)
@@ -119,32 +123,61 @@ struct ImagePickerViewModelTests {
     }
 
     @Test
-    func removedPhotoSavesAsNothing() throws {
+    func removedPhotoSavesAsNothing() async throws {
         // Given
         let original = URL.temporaryDirectory.appending(path: "original.jpg")
         let viewModel = ImagePickerViewModel(preset: preset, originalURL: original)
+        var uploaded: URL? = original
 
         // When
         viewModel.remove()
+        let hadChanges = viewModel.hasChanges
+        try await viewModel.save { file in
+            uploaded = file
+            return nil
+        }
 
         // Then
-        #expect(viewModel.isRemoved)
-        #expect(viewModel.hasChanges)
-        #expect(try viewModel.resolveFinalURL() == nil)
+        #expect(hadChanges)
+        #expect(uploaded == nil)
+        #expect(viewModel.originalURL == nil)
     }
 
     @Test
-    func untouchedPhotoKeepsTheOriginal() throws {
+    func untouchedPhotoKeepsTheOriginal() async throws {
         // Given
         let original = URL.temporaryDirectory.appending(path: "original.jpg")
         let viewModel = ImagePickerViewModel(preset: preset, originalURL: original)
+        var uploaded: URL?
 
         // When
-        let url = try viewModel.resolveFinalURL()
+        try await viewModel.save { file in
+            uploaded = file
+            return file
+        }
 
         // Then
         #expect(!viewModel.hasChanges)
-        #expect(url == original)
+        #expect(uploaded == original)
+    }
+
+    @Test
+    func discardChangesKeepsTheSavedPhoto() async {
+        // Given
+        let original = URL.temporaryDirectory.appending(path: "original.jpg")
+        let viewModel = ImagePickerViewModel(preset: preset, originalURL: original)
+        viewModel.pick { TestImages.make(width: 600, height: 400) }
+        await viewModel.finishPicking()
+        viewModel.remove()
+
+        // When
+        viewModel.discardChanges()
+
+        // Then
+        #expect(!viewModel.hasChanges)
+        #expect(!viewModel.isRemoved)
+        #expect(viewModel.pickedImage == nil)
+        #expect(viewModel.originalURL == original)
     }
 
     @Test

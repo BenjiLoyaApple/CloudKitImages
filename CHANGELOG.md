@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+A simpler `ImagePickerViewModel`: one way to do each thing — `pick`, `remove`, `discardChanges` and `save`.
+
+Breaking changes:
+
+- `clearPickedSelection()` and `setRemoved(false)` are now `discardChanges()`.
+- `setRemoved(true)` is now `remove()`.
+- `resolveFinalURL()`, `markSaved(finalURL:)` and `finishPicking()` are no longer public: `save(_:)` does all three. To save the photo with other fields, build the record inside its closure.
+- `hasPickedImage` is gone: check `pickedImage != nil`.
+- `displayImage` is read-only, and `init` no longer takes it.
+
 ## 0.6.3
 
 - Documentation for the whole public API: Quick Help in Xcode and DocC.

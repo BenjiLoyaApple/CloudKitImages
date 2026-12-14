@@ -5,8 +5,9 @@ import ImageIO
 // MARK: - ImagePickerViewModel
 /// The state of a photo in an edit form: the saved one, a newly picked one, or none.
 ///
-/// A picked photo is compressed to the preset right away and shown in ``displayImage``.
-/// ``save(_:)`` hands you the file to upload.
+/// Four actions cover the whole form: ``pick(_:)-(PhotosPickerItem)``, ``remove()``,
+/// ``discardChanges()`` and ``save(_:)``. A picked photo is compressed to the preset
+/// right away and shown in ``displayImage``.
 ///
 /// ```swift
 /// let photo = ImagePickerViewModel(preset: .avatar, originalURL: user.avatarURL)
@@ -21,10 +22,10 @@ import ImageIO
 @MainActor
 public final class ImagePickerViewModel {
 
-    /// The photo to show: the picked one, or the one passed to `init`.
+    /// The photo to show: the picked one, or the one just saved.
     ///
     /// When it's `nil`, show ``originalURL``, unless ``isRemoved`` is `true`.
-    public var displayImage: PlatformImage?
+    public private(set) var displayImage: PlatformImage?
     /// A message to show when the last pick failed.
     public var error: String?
 
@@ -46,22 +47,14 @@ public final class ImagePickerViewModel {
     /// - Parameters:
     ///   - preset: How small a picked photo must be.
     ///   - originalURL: The saved photo, if there is one.
-    ///   - displayImage: A photo to show at first.
-    public init(
-        preset: ImageCompressionPreset,
-        originalURL: URL? = nil,
-        displayImage: PlatformImage? = nil
-    ) {
+    public init(preset: ImageCompressionPreset, originalURL: URL? = nil) {
         self.preset = preset
         self.originalURL = originalURL
-        self.displayImage = displayImage
     }
 
     // MARK: - State
     /// The picked photo, after compression. `nil` when nothing was picked.
     public var pickedImage: PlatformImage? { pickedImageData == nil ? nil : displayImage }
-    /// Whether a new photo was picked and not saved yet.
-    public var hasPickedImage: Bool { pickedImageData != nil }
     /// Whether there's something to save: a new photo or a removal.
     public var hasChanges: Bool { isRemoved || pickedImageData != nil }
 
@@ -93,8 +86,7 @@ public final class ImagePickerViewModel {
         }
     }
 
-    /// Waits for the pick in progress to finish.
-    public func finishPicking() async {
+    func finishPicking() async {
         await pickTask?.value
     }
 
@@ -127,21 +119,29 @@ public final class ImagePickerViewModel {
     }
 
     // MARK: - Remove
-    /// Marks the photo as removed, or undoes it. Removing also drops a picked photo.
-    public func setRemoved(_ removed: Bool) {
+    /// Marks the photo as removed. It also drops a picked photo.
+    ///
+    /// Call ``discardChanges()`` to keep the saved photo after all.
+    public func remove() {
         pickGeneration += 1
         cancelPickTask()
-        isRemoved = removed
+        ImageLoader.invalidate(originalURL)
+        isRemoved = true
+        displayImage = nil
+        pickedImageData = nil
         error = nil
-        if removed {
-            ImageLoader.invalidate(originalURL)
-            displayImage = nil
-            pickedImageData = nil
-        }
     }
 
-    /// Marks the photo as removed.
-    public func remove() { setRemoved(true) }
+    /// Goes back to the saved photo: drops a picked photo, a removal and the error,
+    /// and stops a pick in progress.
+    public func discardChanges() {
+        pickGeneration += 1
+        cancelPickTask()
+        pickedImageData = nil
+        displayImage = nil
+        isRemoved = false
+        error = nil
+    }
 
     // MARK: - Save
     /// Saves the photo in one call.
@@ -164,11 +164,7 @@ public final class ImagePickerViewModel {
         markSaved(finalURL: saved)
     }
 
-    /// Returns the photo to save, for when you save it yourself instead of with ``save(_:)``.
-    ///
-    /// - Returns: A new temporary file with the picked photo, which you delete after saving;
-    ///   the original URL when nothing changed; or `nil` when the photo was removed.
-    public func resolveFinalURL() throws -> URL? {
+    private func resolveFinalURL() throws -> URL? {
         if isRemoved { return nil }
         if let data = pickedImageData {
             let url = URL.temporaryDirectory
@@ -180,8 +176,7 @@ public final class ImagePickerViewModel {
         return originalURL
     }
 
-    /// Records that the photo was saved at the URL, and puts it in memory for that URL.
-    public func markSaved(finalURL: URL?) {
+    private func markSaved(finalURL: URL?) {
         pickGeneration += 1
         cancelPickTask()
         if let image = displayImage, let url = finalURL {
@@ -190,16 +185,6 @@ public final class ImagePickerViewModel {
         originalURL = finalURL
         isRemoved = false
         pickedImageData = nil
-    }
-
-    /// Drops the picked photo, the removal and the error, and stops a pick in progress.
-    public func clearPickedSelection() {
-        pickGeneration += 1
-        cancelPickTask()
-        pickedImageData = nil
-        displayImage = nil
-        isRemoved = false
-        error = nil
     }
 }
 

@@ -82,7 +82,7 @@ https://github.com/BenjiLoyaApple/CloudKitImages
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.6.3")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.0")
 ]
 ```
 
@@ -222,7 +222,9 @@ VStack {
 
     PhotosPicker("Choose Photo", selection: $pickerItem, matching: .images)
 
-    if photo.originalURL != nil || photo.hasPickedImage {
+    if photo.isRemoved {
+        Button("Keep Current Photo") { photo.discardChanges() }
+    } else if photo.originalURL != nil || photo.pickedImage != nil {
         Button("Remove Photo", role: .destructive) { photo.remove() }
     }
 
@@ -257,14 +259,14 @@ What `pick` does:
 
 | Property | What it tells |
 | --- | --- |
-| `displayImage` | the photo to show: the picked one, or `nil` |
-| `originalURL` | the saved photo the form started with |
-| `hasPickedImage` | a new photo was picked |
+| `displayImage` | the photo to show: the picked or just saved one, or `nil` |
+| `pickedImage` | a new photo that isn't saved yet |
+| `originalURL` | the saved photo |
 | `isRemoved` | the person removed the photo |
 | `hasChanges` | something changed, so there is something to save |
 | `pickGeneration` | changes on every pick, remove and save — use it to tie your own data (such as a video) to the current pick |
 
-`clearPickedSelection()` drops the picked photo and goes back to the original; `setRemoved(false)` undoes a removal.
+`remove()` marks the photo as removed; `discardChanges()` drops a picked photo or a removal and goes back to the saved one.
 
 ## 6. Save
 
@@ -288,7 +290,14 @@ func save() async throws {
 - puts the new photo into the memory cache under the returned URL, so lists show it at once without reading it again;
 - resets the form: `originalURL` becomes the saved URL, and `hasChanges` becomes `false`.
 
-If your save works differently, the steps are public too: `finishPicking()`, `resolveFinalURL()` and `markSaved(finalURL:)`.
+When the photo is saved together with other fields, build the whole record inside the closure:
+
+```swift
+try await photo.save { imageURL in
+    let saved = try await store.save(Post(title: title, imageURL: imageURL))
+    return saved.imageURL
+}
+```
 
 ## Cache control
 
