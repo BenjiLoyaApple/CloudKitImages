@@ -60,20 +60,6 @@ public struct ImageCompressionPreset: Sendable {
 // MARK: - ImageCompressor
 /// Compresses a photo to fit a preset.
 public nonisolated enum ImageCompressor {
-    // MARK: Failure
-    /// An error from ``ImageCompressor``.
-    public enum Failure: LocalizedError {
-        /// The photo couldn't be encoded.
-        case encodingFailed
-
-        public var errorDescription: String? {
-            switch self {
-            case .encodingFailed:
-                return String(localized: "Failed to encode image.", bundle: .module)
-            }
-        }
-    }
-
     private static let minPixel: CGFloat = 200
 
     // MARK: data
@@ -82,7 +68,7 @@ public nonisolated enum ImageCompressor {
     /// The photo is shrunk to the preset's longest side. If it still doesn't fit the size,
     /// it's made smaller step by step, down to 200 pixels. Transparent areas become white.
     ///
-    /// - Throws: ``Failure/encodingFailed`` when the photo can't be encoded.
+    /// - Throws: ``ImageError/encodingFailed`` when the photo can't be encoded.
     public static func data(from image: PlatformImage, preset: ImageCompressionPreset) throws -> Data {
         let targetBytes = preset.targetKB * 1024
         var maxPixel = preset.maxPixel
@@ -91,7 +77,7 @@ public nonisolated enum ImageCompressor {
             if let data = bestData(for: resize(image, maxPixel: maxPixel), format: preset.format, targetBytes: targetBytes) {
                 return data
             }
-            guard maxPixel > minPixel else { throw Failure.encodingFailed }
+            guard maxPixel > minPixel else { throw ImageError.encodingFailed }
             maxPixel = max((maxPixel * 0.8).rounded(), minPixel)
         }
     }

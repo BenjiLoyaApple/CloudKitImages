@@ -82,7 +82,7 @@ https://github.com/BenjiLoyaApple/CloudKitImages
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.2")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.8.0")
 ]
 ```
 
@@ -126,7 +126,7 @@ CachedImage(url: post.imageURL)
     .clipShape(.rect(cornerRadius: 16))
 ```
 
-For your own look, pass two closures: the first gets the loaded `Image`, the second shows until it's ready, or when there is no photo:
+For your own look, pass two closures: the first gets the loaded `Image`, the second shows until it's ready, when there is no photo, or when it can't be loaded:
 
 ```swift
 CachedImage(url: post.imageURL) { image in
@@ -139,9 +139,26 @@ CachedImage(url: post.imageURL) { image in
 }
 ```
 
+**Each phase, like `AsyncImage`.** To show something different while loading and on failure, take the phase. It's SwiftUI's own `AsyncImagePhase`, so code written for `AsyncImage` works as it is:
+
+```swift
+CachedImage(url: post.imageURL) { phase in
+    switch phase {
+    case .success(let image):
+        image
+            .resizable()
+            .scaledToFill()
+    case .failure:
+        Image(systemName: "exclamationmark.triangle")
+    default:
+        ProgressView()
+    }
+}
+```
+
 **Size.** `CachedImage` measures itself and decodes the photo at exactly the pixels it needs to cover the view — sharp, but never bigger than needed. A 4000×3000 photo in a 100 pt thumbnail takes about 0.4 MB of memory instead of 48 MB. If the view grows (for example, in an animation), the previous photo stays on screen until the sharper one is ready. And when a cell scrolls back into view, any size of that photo already in memory shows right away, so there's no placeholder flash.
 
-To decode at a fixed size instead — say, to match `prefetch` — pass `maxPixel`, the longest side in pixels:
+To decode at a fixed size instead, pass `maxPixel`, the longest side in pixels:
 
 ```swift
 CachedImage(url: post.imageURL, maxPixel: 900)
@@ -155,13 +172,13 @@ CachedImage(url: post.imageURL, animation: nil)
 
 ## 3. Prefetch
 
-Prepare photos before they appear — for example, the next page of a list, or the posts on the first screen while the splash is showing:
+Prepare photos before they appear — for example, the next page of a list, or the posts on the first screen while the splash is showing. Pass the largest size they show at, in pixels:
 
 ```swift
-ImageLoader.prefetch(posts.compactMap(\.imageURL), maxPixel: 900)
+ImageLoader.prefetch(posts.compactMap(\.imageURL), maxPixel: 1200)
 ```
 
-Give the view that will show them the same `maxPixel`, so it finds them in the memory cache: `CachedImage(url: post.imageURL, maxPixel: 900)`.
+Every view that shows them at that size or smaller — a full-width card, a thumbnail, an avatar — finds them in memory and shows them at once. A view that needs them larger decodes a sharper copy.
 
 ## 4. Show an avatar
 
@@ -239,7 +256,7 @@ VStack {
 
 ```swift
 photo.pick {
-    guard let image = PlatformImage(data: try Data(contentsOf: url)) else { throw ImagePickError.decodeFailed }
+    guard let image = PlatformImage(data: try Data(contentsOf: url)) else { throw ImageError.loadFailed }
     return image
 }
 ```
@@ -304,6 +321,8 @@ ImageLoader.removeAll()                                         // empty the mem
 CloudKitAssetCache.removeAll(in: "Avatars")                     // delete a folder of files, for example on sign-out
 let image = await ImageLoader.image(for: url, maxPixel: 300)    // load outside a view
 ```
+
+These settings belong to the whole app, the way `URLCache.shared` does: one memory cache and one set of folders, shared by every view.
 
 The system also empties the memory cache when the device runs low on memory, and may clear the Caches folder when it runs low on space. Photos are then read or downloaded again.
 

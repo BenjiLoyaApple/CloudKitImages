@@ -164,4 +164,34 @@ struct ImageLoaderTests {
         // Then
         #expect(any === loaded)
     }
+
+    @Test
+    func largerPhotoInMemoryServesSmallerSizes() async throws {
+        // Given
+        let url = try TestImages.file(width: 800, height: 600)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let prefetched = try #require(await ImageLoader.image(for: url, maxPixel: 600))
+
+        // When
+        let smaller = ImageLoader.cachedImage(for: url, maxPixel: 300)
+        let filling = ImageLoader.cachedImage(for: url, size: .filling(CGSize(width: 400, height: 300)))
+
+        // Then
+        #expect(smaller === prefetched)
+        #expect(filling === prefetched)
+    }
+
+    @Test
+    func smallerPhotoInMemoryDoesNotServeLargerSizes() async throws {
+        // Given
+        let url = try TestImages.file(width: 800, height: 600)
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = await ImageLoader.image(for: url, maxPixel: 100)
+
+        // When
+        let larger = ImageLoader.cachedImage(for: url, maxPixel: 400)
+
+        // Then
+        #expect(larger == nil)
+    }
 }

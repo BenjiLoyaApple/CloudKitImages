@@ -7,7 +7,8 @@ struct LocalizationTests {
         ("ru", "Remove Photo", "Удалить фото"),
         ("ru", "Choose Another Photo", "Выбрать другое фото"),
         ("ar", "Remove Photo", "إزالة الصورة"),
-        ("ru", "Failed to load the selected image.", "Не удалось загрузить выбранное изображение.")
+        ("ru", "The image couldn't be loaded.", "Не удалось загрузить изображение."),
+        ("ar", "The image couldn't be loaded.", "تعذّر تحميل الصورة.")
     ])
     func packageShipsItsOwnTranslations(language: String, key: String, expected: String) throws {
         // Given

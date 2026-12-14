@@ -80,7 +80,7 @@ public final class ImagePickerViewModel {
             } catch {
                 guard token == pickGeneration else { return }
                 self.error = (error as? LocalizedError)?.errorDescription
-                    ?? String(localized: "Failed to load the selected image.", bundle: .module)
+                    ?? ImageError.loadFailed.errorDescription
             }
         }
     }
@@ -198,23 +198,12 @@ extension PhotosPickerItem {
     /// so a large camera photo never takes its full size in memory.
     ///
     /// - Parameter maxPixel: The longest side, in pixels. `nil` keeps the full size.
-    /// - Throws: ``ImagePickError/decodeFailed`` when the photo can't be loaded.
+    /// - Throws: ``ImageError/loadFailed`` when the photo can't be loaded.
     public func loadImage(maxPixel: CGFloat? = nil) async throws -> PlatformImage {
         guard let data = try await loadTransferable(type: Data.self),
               let image = await ImageLoader.downsample(data, maxPixel: maxPixel) else {
-            throw ImagePickError.decodeFailed
+            throw ImageError.loadFailed
         }
         return image
-    }
-}
-
-// MARK: - ImagePickError
-/// An error from loading a picked photo.
-public enum ImagePickError: LocalizedError {
-    /// The photo couldn't be loaded or decoded.
-    case decodeFailed
-
-    public var errorDescription: String? {
-        String(localized: "Failed to load the selected image.", bundle: .module)
     }
 }

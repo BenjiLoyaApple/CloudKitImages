@@ -35,11 +35,11 @@ struct ImagePickerViewModelTests {
         let viewModel = ImagePickerViewModel(preset: preset)
 
         // When
-        viewModel.pick { throw ImagePickError.decodeFailed }
+        viewModel.pick { throw ImageError.loadFailed }
         await viewModel.finishPicking()
 
         // Then
-        #expect(viewModel.error == ImagePickError.decodeFailed.errorDescription)
+        #expect(viewModel.error == ImageError.loadFailed.errorDescription)
         #expect(!viewModel.hasChanges)
     }
 

@@ -141,8 +141,8 @@ public struct AvatarView: View {
     private func editIcon(_ systemName: String) -> some View {
         Image(systemName: systemName)
             .font(.system(size: max(16, size * 0.25)))
-            .foregroundStyle(.black)
-            .background(.white, in: .circle)
+            .foregroundStyle(.primary)
+            .background(.background, in: .circle)
     }
 }
 

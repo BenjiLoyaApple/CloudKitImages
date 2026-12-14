@@ -54,7 +54,14 @@ public enum ImageLoader {
     }
 
     /// Starts loading photos before they appear, so they show at once.
-    public static func prefetch(_ urls: [URL], maxPixel: CGFloat? = nil) {
+    ///
+    /// Pass the largest size the photos show at. Any view that shows them at that size
+    /// or smaller finds them in memory.
+    ///
+    /// - Parameters:
+    ///   - urls: The photos to load.
+    ///   - maxPixel: The longest side to decode them at, in pixels.
+    public static func prefetch(_ urls: [URL], maxPixel: CGFloat) {
         for url in urls where cachedImage(for: url, maxPixel: maxPixel) == nil {
             Task(priority: .utility) { _ = await image(for: url, maxPixel: maxPixel) }
         }
@@ -92,8 +99,8 @@ public enum ImageLoader {
     }
 
     static func image(for url: URL, size: Size) async -> PlatformImage? {
+        if let cached = cachedImage(for: url, size: size) { return cached }
         let key = key(url, size)
-        if let cached = cache.object(forKey: key) { return cached }
 
         let task = inFlight[key] ?? {
             let remote = remoteLoader
@@ -113,11 +120,16 @@ public enum ImageLoader {
 
     static func cachedImage(for url: URL, size: Size) -> PlatformImage? {
         let key = key(url, size)
-        guard let image = cache.object(forKey: key) else {
-            forget(key, of: url)
-            return nil
+        if let image = cache.object(forKey: key) { return image }
+        forget(key, of: url)
+        for other in keysByURL[url] ?? [] {
+            guard let image = cache.object(forKey: other) else {
+                forget(other, of: url)
+                continue
+            }
+            if image.covers(size) { return image }
         }
-        return image
+        return nil
     }
 
     static func anyCachedImage(for url: URL) -> PlatformImage? {
@@ -208,5 +220,16 @@ private extension PlatformImage {
     var bitmapCost: Int {
         guard let cg = cgImage else { return 1 }
         return cg.bytesPerRow * cg.height
+    }
+
+    func covers(_ size: ImageLoader.Size) -> Bool {
+        guard let cg = cgImage else { return false }
+        switch size {
+        case .maxPixel(let maxPixel):
+            guard let maxPixel else { return false }
+            return CGFloat(max(cg.width, cg.height)) >= maxPixel
+        case .filling(let target):
+            return CGFloat(cg.width) >= target.width && CGFloat(cg.height) >= target.height
+        }
     }
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.0
+
+This release settles the API before 1.0.
+
+- `CachedImage(url:) { phase in }` gives SwiftUI's own `AsyncImagePhase`, so a view can show a failure state. The content and placeholder form shows the placeholder on failure, as before.
+- A photo in memory serves every smaller size. A photo prefetched for a full-width card shows at once in a thumbnail or an avatar, without decoding again.
+- `ImageLoader.prefetch(_:maxPixel:)` needs `maxPixel`, so it never decodes full-size photos into memory by accident.
+- One error type, `ImageError`, with `loadFailed` and `encodingFailed`.
+- The edit button on `AvatarView` follows light and dark mode.
+
+Breaking changes:
+
+- `ImagePickError.decodeFailed` is now `ImageError.loadFailed`; `ImageCompressor.Failure.encodingFailed` is now `ImageError.encodingFailed`.
+- `CachedImage` has one generic parameter, like `AsyncImage`. Code that names the type, such as `CachedImage<Image, Color>`, uses `CachedImage<_ConditionalContent<Image, Color>>` or `some View` instead.
+- `ImageLoader.prefetch(_:)` without `maxPixel` is gone.
+
 ## 0.7.2
 
 - The memory cache is sized by the device: an eighth of its memory, at most 512 MB, instead of a fixed 80 MB. Lists scroll back without decoding photos again.
