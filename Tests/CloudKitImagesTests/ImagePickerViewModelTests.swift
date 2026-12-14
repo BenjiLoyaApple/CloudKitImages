@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct ImagePickerViewModelTests {
-    private let preset = ImageCompressionPreset(maxDimension: 300, targetKB: 50)
+    private let preset = ImageCompressionPreset(maxPixel: 300, targetKB: 50)
 
     @Test
     func pickedImageIsCompressedAndReadyToSave() async throws {
@@ -108,7 +108,7 @@ struct ImagePickerViewModelTests {
     @Test
     func heicPresetSavesAHEICFile() async throws {
         // Given
-        let viewModel = ImagePickerViewModel(preset: ImageCompressionPreset(maxDimension: 300, targetKB: 50, format: .heic))
+        let viewModel = ImagePickerViewModel(preset: ImageCompressionPreset(maxPixel: 300, targetKB: 50, format: .heic))
         viewModel.pick { TestImages.make(width: 600, height: 400) }
         var uploaded: URL?
 
@@ -185,11 +185,11 @@ struct ImagePickerViewModelTests {
         // Given
         let data = try ImageCompressor.data(
             from: TestImages.make(width: 4000, height: 3000),
-            preset: ImageCompressionPreset(maxDimension: 4000, targetKB: 10_000)
+            preset: ImageCompressionPreset(maxPixel: 4000, targetKB: 10_000)
         )
 
         // When
-        let image = await ImagePickerViewModel.downsample(data, maxPixel: 300)
+        let image = await ImageLoader.downsample(data, maxPixel: 300)
 
         // Then
         let cgImage = try #require(image?.cgImage)

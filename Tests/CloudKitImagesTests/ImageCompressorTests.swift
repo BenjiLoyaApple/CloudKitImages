@@ -8,7 +8,7 @@ struct ImageCompressorTests {
     func resultFitsTheSizeAndDimension() throws {
         // Given
         let image = TestImages.make(width: 3000, height: 2000)
-        let preset = ImageCompressionPreset(maxDimension: 1200, targetKB: 100)
+        let preset = ImageCompressionPreset(maxPixel: 1200, targetKB: 100)
 
         // When
         let data = try ImageCompressor.data(from: image, preset: preset)
@@ -24,7 +24,7 @@ struct ImageCompressorTests {
     func smallImageIsNotEnlarged() throws {
         // Given
         let image = TestImages.make(width: 300, height: 200)
-        let preset = ImageCompressionPreset(maxDimension: 1200, targetKB: 100)
+        let preset = ImageCompressionPreset(maxPixel: 1200, targetKB: 100)
 
         // When
         let data = try ImageCompressor.data(from: image, preset: preset)
@@ -39,7 +39,7 @@ struct ImageCompressorTests {
     func heicPresetMakesHEICData() throws {
         // Given
         let image = TestImages.make(width: 1200, height: 800)
-        let preset = ImageCompressionPreset(maxDimension: 1200, targetKB: 100, format: .heic)
+        let preset = ImageCompressionPreset(maxPixel: 1200, targetKB: 100, format: .heic)
 
         // When
         let data = try ImageCompressor.data(from: image, preset: preset)
@@ -54,7 +54,7 @@ struct ImageCompressorTests {
     func transparentAreasBecomeWhite() throws {
         // Given
         let image = TestImages.make(width: 400, height: 400, opaque: false)
-        let preset = ImageCompressionPreset(maxDimension: 400, targetKB: 200)
+        let preset = ImageCompressionPreset(maxPixel: 400, targetKB: 200)
 
         // When
         let data = try ImageCompressor.data(from: image, preset: preset)

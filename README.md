@@ -82,7 +82,7 @@ https://github.com/BenjiLoyaApple/CloudKitImages
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.0")
+    .package(url: "https://github.com/BenjiLoyaApple/CloudKitImages", from: "0.7.1")
 ]
 ```
 
@@ -180,18 +180,13 @@ AvatarView(fullName: user.fullName, size: 44)
     .backgroundStyle(.indigo.gradient)
 ```
 
-**Editable avatar.** With `isEditable: true` it gets a button: **+** opens the photo picker; when there is a photo, a menu offers **Choose Another Photo** and **Remove Photo**:
+**Editable avatar.** Give it the photo's `ImagePickerViewModel` (see the next section) and it gets a button: **+** opens the photo picker; when there is a photo, a menu offers **Choose Another Photo** and **Remove Photo**:
 
 ```swift
-AvatarView(
-    image: avatar.displayImage,
-    fullName: user.fullName,
-    size: 120,
-    isEditable: true,
-    onPick: { avatar.pick($0) },
-    onRemove: { avatar.remove() }
-)
+AvatarView(photo: avatar, fullName: draft.fullName, size: 120)
 ```
+
+To handle the choice yourself, pass `onPick` and `onRemove` instead; leave one out to hide that option.
 
 ## 5. Let people pick, change or remove a photo
 
@@ -199,8 +194,8 @@ Create one `ImagePickerViewModel` per photo in your form. Give it a compression 
 
 ```swift
 extension ImageCompressionPreset {
-    static let avatar = ImageCompressionPreset(maxDimension: 300, targetKB: 50)
-    static let cover = ImageCompressionPreset(maxDimension: 1200, targetKB: 100, format: .heic)
+    static let avatar = ImageCompressionPreset(maxPixel: 300, targetKB: 50)
+    static let cover = ImageCompressionPreset(maxPixel: 1200, targetKB: 100, format: .heic)
 }
 
 @State private var photo = ImagePickerViewModel(preset: .cover, originalURL: post.imageURL)
@@ -251,7 +246,7 @@ photo.pick {
 
 What `pick` does:
 
-- Loads and compresses in the background: shrinks the photo until its longest side fits `maxDimension`, then lowers quality until the file fits `targetKB`. Small photos are never enlarged.
+- Loads and compresses in the background: shrinks the photo until its longest side fits `maxPixel`, then lowers quality until the file fits `targetKB`. Small photos are never enlarged.
 - Saves JPEG by default. `format: .heic` gives the same quality in about half the size; every Apple device reads it, but some web browsers and other platforms don't — keep JPEG if the photo also goes to a website or Android.
 - Fills transparent areas with white — a PNG logo keeps a white background, not a black one.
 - If the person picks again before the first photo is ready, only the newer one is kept.

@@ -34,11 +34,11 @@ public enum ImageFormat: Sendable {
 /// How small a saved photo must be.
 ///
 /// ```swift
-/// let avatar = ImageCompressionPreset(maxDimension: 300, targetKB: 50)
+/// let avatar = ImageCompressionPreset(maxPixel: 300, targetKB: 50)
 /// ```
 public struct ImageCompressionPreset: Sendable {
     /// The longest side, in pixels. Smaller photos aren't enlarged.
-    public let maxDimension: CGFloat
+    public let maxPixel: CGFloat
     /// The largest file size, in kilobytes.
     public let targetKB: Int
     /// The file format.
@@ -47,11 +47,11 @@ public struct ImageCompressionPreset: Sendable {
     /// Creates a preset.
     ///
     /// - Parameters:
-    ///   - maxDimension: The longest side, in pixels.
+    ///   - maxPixel: The longest side, in pixels.
     ///   - targetKB: The largest file size, in kilobytes.
     ///   - format: The file format.
-    public init(maxDimension: CGFloat, targetKB: Int, format: ImageFormat = .jpeg) {
-        self.maxDimension = maxDimension
+    public init(maxPixel: CGFloat, targetKB: Int, format: ImageFormat = .jpeg) {
+        self.maxPixel = maxPixel
         self.targetKB = targetKB
         self.format = format
     }
@@ -74,7 +74,7 @@ public nonisolated enum ImageCompressor {
         }
     }
 
-    private static let minDimension: CGFloat = 200
+    private static let minPixel: CGFloat = 200
 
     // MARK: data
     /// Returns the photo as a file that fits the preset, at the best quality that fits.
@@ -85,40 +85,37 @@ public nonisolated enum ImageCompressor {
     /// - Throws: ``Failure/encodingFailed`` when the photo can't be encoded.
     public static func data(from image: PlatformImage, preset: ImageCompressionPreset) throws -> Data {
         let targetBytes = preset.targetKB * 1024
-        var dimension = preset.maxDimension
+        var maxPixel = preset.maxPixel
 
         while true {
-            let resized = resize(image, maxDimension: dimension)
-            if let data = bestData(for: resized, format: preset.format, targetBytes: targetBytes) {
+            if let data = bestData(for: resize(image, maxPixel: maxPixel), format: preset.format, targetBytes: targetBytes) {
                 return data
             }
-            let next = (dimension * 0.8).rounded()
-            if next < minDimension {
-                let smallest = resize(image, maxDimension: minDimension)
-                guard let fallback = bestData(for: smallest, format: preset.format, targetBytes: targetBytes) else {
-                    throw Failure.encodingFailed
-                }
-                return fallback
-            }
-            dimension = next
+            guard maxPixel > minPixel else { throw Failure.encodingFailed }
+            maxPixel = max((maxPixel * 0.8).rounded(), minPixel)
         }
     }
 
     // MARK: bestData
     private static func bestData(for image: PlatformImage, format: ImageFormat, targetBytes: Int) -> Data? {
-        guard let cgImage = image.cgImage else { return nil }
-        var lo: CGFloat = 0.0
-        var hi: CGFloat = 1.0
-        var best: Data?
-
-        for _ in 0 ..< 8 {
-            let mid = (lo + hi) / 2
-            guard let data = encode(cgImage, as: format, quality: mid) else { continue }
+        guard let cgImage = image.cgImage,
+              let lowest = encode(cgImage, as: format, quality: 0),
+              lowest.count <= targetBytes
+        else { return nil }
+        if let highest = encode(cgImage, as: format, quality: 1), highest.count <= targetBytes {
+            return highest
+        }
+        var low: CGFloat = 0
+        var high: CGFloat = 1
+        var best = lowest
+        for _ in 0 ..< 6 {
+            let mid = (low + high) / 2
+            guard let data = encode(cgImage, as: format, quality: mid) else { break }
             if data.count <= targetBytes {
-                lo = mid
+                low = mid
                 best = data
             } else {
-                hi = mid
+                high = mid
             }
         }
         return best
@@ -136,10 +133,10 @@ public nonisolated enum ImageCompressor {
 
     // MARK: resize
     #if canImport(UIKit)
-    private static func resize(_ image: PlatformImage, maxDimension: CGFloat) -> PlatformImage {
+    private static func resize(_ image: PlatformImage, maxPixel: CGFloat) -> PlatformImage {
         let pixelWidth = image.size.width * image.scale
         let pixelHeight = image.size.height * image.scale
-        let scale = min(1, maxDimension / max(pixelWidth, pixelHeight))
+        let scale = min(1, maxPixel / max(pixelWidth, pixelHeight))
         let newSize = CGSize(width: (pixelWidth * scale).rounded(), height: (pixelHeight * scale).rounded())
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -151,9 +148,9 @@ public nonisolated enum ImageCompressor {
         }
     }
     #else
-    private static func resize(_ image: PlatformImage, maxDimension: CGFloat) -> PlatformImage {
+    private static func resize(_ image: PlatformImage, maxPixel: CGFloat) -> PlatformImage {
         guard let cgImage = image.cgImage else { return image }
-        let scale = min(1, maxDimension / CGFloat(max(cgImage.width, cgImage.height)))
+        let scale = min(1, maxPixel / CGFloat(max(cgImage.width, cgImage.height)))
         let width = Int((CGFloat(cgImage.width) * scale).rounded())
         let height = Int((CGFloat(cgImage.height) * scale).rounded())
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),

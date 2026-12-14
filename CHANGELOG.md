@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- `AvatarView(photo:fullName:size:)` makes an editable avatar from the form's `ImagePickerViewModel` in one line.
+- `AvatarView` loads photos through `CachedImage`, so avatars share its cache and size handling.
+- `isEditable` is gone from `AvatarView`: pass `onPick` or `onRemove` to make it editable.
+- `ImageCompressionPreset(maxDimension:)` is now `ImageCompressionPreset(maxPixel:)`, the same name the rest of the package uses.
+- Faster compression: a photo that fits at full quality, or can't fit at all, is found after one or two encodes instead of eight.
+
 ## 0.7.0
 
 A simpler `ImagePickerViewModel`: one way to do each thing — `pick`, `remove`, `discardChanges` and `save`.

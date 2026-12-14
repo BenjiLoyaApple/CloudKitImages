@@ -3,7 +3,7 @@ import PhotosUI
 
 /// A round avatar: the person's photo, or their initials when there is none.
 ///
-/// When it's editable, a button on the edge opens the photo picker,
+/// Pass `onPick` or `onRemove` to make it editable: a button on the edge opens the photo picker,
 /// or a menu to choose another photo or remove it.
 /// Set the color behind the initials with `backgroundStyle(_:)`.
 ///
@@ -11,22 +11,13 @@ import PhotosUI
 /// AvatarView(url: user.avatarURL, fullName: user.name, size: 80)
 /// ```
 public struct AvatarView: View {
-
-    // MARK: - Configuration
-    private let sourceURL: URL?
+    private let url: URL?
     private let image: PlatformImage?
     private let fullName: String
-
     private let size: CGFloat
-
-    private let isEditable: Bool
     private let onPick: ((PhotosPickerItem) -> Void)?
     private let onRemove: (() -> Void)?
 
-    // MARK: - Async state
-    @Environment(\.displayScale) private var displayScale
-    @State private var loadedImage: PlatformImage?
-    @State private var loadedURL: URL?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showPicker = false
 
@@ -37,7 +28,6 @@ public struct AvatarView: View {
     ///   - image: A photo to show instead of `url`, such as one picked but not saved yet.
     ///   - fullName: The name to take initials from when there is no photo.
     ///   - size: The diameter, in points.
-    ///   - isEditable: Whether to show the edit button.
     ///   - onPick: Called with the photo chosen in the picker. Without it, there is no option to pick.
     ///   - onRemove: Called when the person chooses to remove the photo. Without it, there is no option to remove.
     public init(
@@ -45,91 +35,89 @@ public struct AvatarView: View {
         image: PlatformImage? = nil,
         fullName: String,
         size: CGFloat = 100,
-        isEditable: Bool = false,
         onPick: ((PhotosPickerItem) -> Void)? = nil,
         onRemove: (() -> Void)? = nil
     ) {
-        self.sourceURL = url
+        self.url = url
         self.image = image
         self.fullName = fullName
         self.size = size
-        self.isEditable = isEditable
         self.onPick = onPick
         self.onRemove = onRemove
     }
 
-    // MARK: - Computed
-    private var maxPixel: CGFloat { size * displayScale }
-
-    private var displayImage: PlatformImage? {
-        image
-            ?? sourceURL.flatMap { ImageLoader.cachedImage(for: $0, maxPixel: maxPixel) }
-            ?? (loadedURL == sourceURL ? loadedImage : nil)
+    /// Creates an editable avatar for the photo in an edit form.
+    ///
+    /// It shows the picked or saved photo and lets the person pick another one or remove it.
+    ///
+    /// ```swift
+    /// AvatarView(photo: avatar, fullName: draft.fullName, size: 120)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - photo: The photo's state in the form.
+    ///   - fullName: The name to take initials from when there is no photo.
+    ///   - size: The diameter, in points.
+    public init(photo: ImagePickerViewModel, fullName: String, size: CGFloat = 100) {
+        self.init(
+            url: photo.isRemoved ? nil : photo.originalURL,
+            image: photo.displayImage,
+            fullName: fullName,
+            size: size,
+            onPick: { photo.pick($0) },
+            onRemove: { photo.remove() }
+        )
     }
 
-    private var canPick: Bool { isEditable && onPick != nil }
-    private var canRemove: Bool { isEditable && onRemove != nil }
+    private var hasPhoto: Bool { image != nil || url != nil }
 
-    // MARK: - Layout constants
-    private var editIconSize: CGFloat { max(16, size * 0.25) }
-    private var editCenterOffset: CGFloat { (size / 2) * 0.72 }
-
-    // MARK: - Body
     public var body: some View {
         ZStack {
-            content
+            photo
                 .frame(width: size, height: size)
-                .clipShape(Circle())
+                .clipShape(.circle)
 
-            if canPick || (canRemove && displayImage != nil) {
+            if onPick != nil || (onRemove != nil && hasPhoto) {
                 editButton
-                    .offset(x: editCenterOffset, y: editCenterOffset)
+                    .offset(x: size * 0.36, y: size * 0.36)
             }
         }
         .frame(width: size, height: size)
         .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images)
-        .onChange(of: pickerItem) { _, newItem in
-            guard let newItem else { return }
-            onPick?(newItem)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            onPick?(item)
             pickerItem = nil
-        }
-        .task(id: sourceURL) {
-            guard let sourceURL, ImageLoader.cachedImage(for: sourceURL, maxPixel: maxPixel) == nil else { return }
-            let loaded = await ImageLoader.image(for: sourceURL, maxPixel: maxPixel)
-            guard !Task.isCancelled else { return }
-            loadedURL = sourceURL
-            loadedImage = loaded
         }
     }
 
     @ViewBuilder
-    private var content: some View {
-        if let displayImage {
-            Image(platformImage: displayImage)
+    private var photo: some View {
+        if let image {
+            Image(platformImage: image)
                 .resizable()
                 .scaledToFill()
         } else {
-            InitialsView(name: fullName, size: size)
+            CachedImage(url: url) { image in
+                image
+                    .resizable()
+                    .scaledToFill()
+            } placeholder: {
+                InitialsView(name: fullName, size: size)
+            }
         }
     }
 
     @ViewBuilder
     private var editButton: some View {
-        if displayImage == nil {
-            Button {
-                showPicker = true
-            } label: {
-                editIcon("plus.circle.fill")
-            }
-            .buttonStyle(.plain)
-        } else {
+        if hasPhoto {
             Menu {
-                if canPick {
+                if onPick != nil {
                     Button(String(localized: "Choose Another Photo", bundle: .module), systemImage: "photo.on.rectangle") {
                         showPicker = true
                     }
                 }
-                if canRemove, let onRemove {
+                if let onRemove {
                     Button(String(localized: "Remove Photo", bundle: .module), systemImage: "trash", role: .destructive) {
                         onRemove()
                     }
@@ -140,14 +128,21 @@ public struct AvatarView: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
+        } else {
+            Button {
+                showPicker = true
+            } label: {
+                editIcon("plus.circle.fill")
+            }
+            .buttonStyle(.plain)
         }
     }
 
     private func editIcon(_ systemName: String) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: editIconSize))
+            .font(.system(size: max(16, size * 0.25)))
             .foregroundStyle(.black)
-            .background(Circle().fill(.white))
+            .background(.white, in: .circle)
     }
 }
 
@@ -173,7 +168,7 @@ struct InitialsView: View {
         ZStack {
             Circle()
                 .fill(backgroundStyle ?? AnyShapeStyle(Color.gray.opacity(0.15)))
-         
+
             if !initials.isEmpty {
                 Text(initials)
                     .font(.system(size: size * 0.42, weight: .semibold, design: .default))
@@ -188,7 +183,7 @@ struct InitialsView: View {
 
 #Preview("AvatarView – samples") {
     VStack(spacing: 34) {
-        AvatarView(fullName: "Alex Johnson", size: 120, isEditable: true, onPick: { _ in }, onRemove: { })
+        AvatarView(fullName: "Alex Johnson", size: 120, onPick: { _ in }, onRemove: { })
         AvatarView(fullName: "", size: 120)
     }
     .padding()

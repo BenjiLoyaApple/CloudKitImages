@@ -158,6 +158,12 @@ public enum ImageLoader {
         return decodeFile(at: url, size: size)
     }
 
+    @concurrent
+    nonisolated static func downsample(_ data: Data, maxPixel: CGFloat?) async -> PlatformImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        return decode(source, size: .maxPixel(maxPixel))
+    }
+
     nonisolated private static func decodeFile(at url: URL, size: Size) -> PlatformImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         return decode(source, size: size)

@@ -1,6 +1,5 @@
 import SwiftUI
 import PhotosUI
-import ImageIO
 
 // MARK: - ImagePickerViewModel
 /// The state of a photo in an edit form: the saved one, a newly picked one, or none.
@@ -63,7 +62,7 @@ public final class ImagePickerViewModel {
     ///
     /// A newer pick replaces one still in progress.
     public func pick(_ item: PhotosPickerItem) {
-        let maxPixel = preset.maxDimension
+        let maxPixel = preset.maxPixel
         pick { try await item.loadImage(maxPixel: maxPixel) }
     }
 
@@ -105,9 +104,7 @@ public final class ImagePickerViewModel {
         guard !Task.isCancelled, token == pickGeneration else { return }
         let preset = self.preset
         do {
-            let data = try await Task.detached(priority: .userInitiated) {
-                try ImageCompressor.data(from: image, preset: preset)
-            }.value
+            let data = try await Self.compress(image, preset: preset)
             guard token == pickGeneration else { return }
             pickedImageData = data
             displayImage = PlatformImage(data: data) ?? image
@@ -116,6 +113,11 @@ public final class ImagePickerViewModel {
             guard token == pickGeneration else { return }
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    @concurrent
+    nonisolated private static func compress(_ image: PlatformImage, preset: ImageCompressionPreset) async throws -> Data {
+        try ImageCompressor.data(from: image, preset: preset)
     }
 
     // MARK: - Remove
@@ -199,18 +201,10 @@ extension PhotosPickerItem {
     /// - Throws: ``ImagePickError/decodeFailed`` when the photo can't be loaded.
     public func loadImage(maxPixel: CGFloat? = nil) async throws -> PlatformImage {
         guard let data = try await loadTransferable(type: Data.self),
-              let image = await ImagePickerViewModel.downsample(data, maxPixel: maxPixel) else {
+              let image = await ImageLoader.downsample(data, maxPixel: maxPixel) else {
             throw ImagePickError.decodeFailed
         }
         return image
-    }
-}
-
-extension ImagePickerViewModel {
-    @concurrent
-    nonisolated static func downsample(_ data: Data, maxPixel: CGFloat?) async -> PlatformImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
-        return ImageLoader.decode(source, size: .maxPixel(maxPixel))
     }
 }
 
